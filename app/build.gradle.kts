@@ -65,3 +65,16 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")
 }
+
+// `-Plive` runs only the tests that ask the real data services, and never takes their result from a cache.
+val live = providers.gradleProperty("live").isPresent
+tasks.withType<Test>().configureEach {
+    if (live) {
+        filter.includeTestsMatching("*.LiveSourcesTest")
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+        testLogging { events("passed", "failed") }
+    } else {
+        filter.excludeTestsMatching("*.LiveSourcesTest")
+    }
+}

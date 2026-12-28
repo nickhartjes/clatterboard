@@ -32,6 +32,14 @@ run = "hk fix --all"
 description = "Unit tests"
 run = "./gradlew :app:testDebugUnitTest"
 
+[tasks.sources]
+description = "Ask every live data service for real data"
+run = "./gradlew -Plive :app:testDebugUnitTest"
+
+[tasks.smoke]
+description = "Start the built release on a TV emulator and walk through it"
+run = "tools/smoke.sh"
+
 [tasks.lint]
 description = "Android lint"
 run = "./gradlew :app:lintRelease"

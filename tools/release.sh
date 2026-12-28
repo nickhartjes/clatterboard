@@ -15,6 +15,8 @@ apk=app/build/outputs/apk/release/app-release.apk
 ! gh release view "v$version" >/dev/null 2>&1 || { echo "v$version is already published." >&2; exit 1; }
 
 ./gradlew -q :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+# A version that crashes at start could not update itself any more, on any TV.
+tools/smoke.sh "$apk"
 # Always the same name: the Downloader code points at releases/latest/download/clatterboard.apk.
 mkdir -p build
 cp "$apk" build/clatterboard.apk
