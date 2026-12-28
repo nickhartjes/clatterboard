@@ -30,16 +30,26 @@ Live data, flaps that really fall, and the sound of a real Solari board.
 
 Needs Android TV or Google TV with Android 8 or newer.
 
-1. On the TV, turn on developer options and network debugging.
-2. Download the `.apk` from the [latest release](https://github.com/nickhartjes/split-flap/releases/latest).
-3. Install it from a computer:
+### On the TV, with Downloader
 
-   ```sh
-   adb connect <tv-address>
-   adb install split-flap-<version>.apk
+1. Install [Downloader](https://www.aftvnews.com/downloader/) by AFTVnews from the TV's app store.
+2. Enter this address on its home screen. It always gives the latest version:
+
+   ```
+   https://github.com/nickhartjes/split-flap/releases/latest/download/split-flap.apk
    ```
 
-A file manager or downloader app on the TV works too.
+3. Allow Downloader to install apps when Android asks, then choose **Install**.
+
+### From a computer
+
+Turn on developer options and network debugging on the TV, download
+[split-flap.apk](https://github.com/nickhartjes/split-flap/releases/latest/download/split-flap.apk), then:
+
+```sh
+adb connect <tv-address>
+adb install split-flap.apk
+```
 
 ### As the screensaver
 
