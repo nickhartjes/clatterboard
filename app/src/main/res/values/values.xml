@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Split Flap</string>
-    <style name="Theme.SplitFlap" parent="android:Theme.Material.NoActionBar">
+    <string name="app_name">Clatterboard</string>
+    <style name="Theme.Clatterboard" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 </resources>

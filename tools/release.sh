@@ -15,9 +15,9 @@ apk=app/build/outputs/apk/release/app-release.apk
 ! gh release view "v$version" >/dev/null 2>&1 || { echo "v$version is already published." >&2; exit 1; }
 
 ./gradlew -q :app:testDebugUnitTest :app:assembleRelease
-# Always the same name: the Downloader code points at releases/latest/download/split-flap.apk.
+# Always the same name: the Downloader code points at releases/latest/download/clatterboard.apk.
 mkdir -p build
-cp "$apk" build/split-flap.apk
+cp "$apk" build/clatterboard.apk
 git push origin HEAD
-gh release create "v$version" build/split-flap.apk \
-    --target "$(git rev-parse HEAD)" --title "Split Flap $version" --notes "$notes"
+gh release create "v$version" build/clatterboard.apk \
+    --target "$(git rev-parse HEAD)" --title "Clatterboard $version" --notes "$notes"

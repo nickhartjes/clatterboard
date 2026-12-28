@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "split-flap"
+rootProject.name = "clatterboard"
 include(":app")

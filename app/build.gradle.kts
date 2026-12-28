@@ -16,11 +16,11 @@ val appVersionCode = appVersion.split('.').map(String::toInt).let { (major, mino
 val signingFile = File(System.getProperty("user.home"), ".android/split-flap/signing.properties")
 
 android {
-    namespace = "com.splitflap.tv"
+    namespace = "io.github.nickhartjes.clatterboard"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
-        applicationId = "com.splitflap.tv"
+        applicationId = "io.github.nickhartjes.clatterboard"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode

@@ -1,13 +1,15 @@
 <div align="center">
 
-<img src="app/src/main/res/drawable-xhdpi/banner.png" width="320" alt="Split Flap">
+<img src="app/src/main/res/drawable-xhdpi/banner.png" width="320" alt="Clatterboard">
 
-# Split Flap for Android TV
+# Clatterboard
+
+Split-flap board for Android TV
 
 **Turn your TV into a station departure board.**<br>
 Live data, flaps that really fall, and the sound of a real Solari board.
 
-[**Download the latest version**](https://github.com/nickhartjes/split-flap/releases/latest)
+[**Download the latest version**](https://github.com/nickhartjes/clatterboard/releases/latest)
 
 <img src="docs/departures.png" width="820" alt="Live train departures from Berlin Hbf">
 
@@ -36,7 +38,7 @@ Needs Android TV or Google TV with Android 8 or newer.
 2. Enter this address on its home screen. It always gives the latest version:
 
    ```
-   https://github.com/nickhartjes/split-flap/releases/latest/download/split-flap.apk
+   https://github.com/nickhartjes/clatterboard/releases/latest/download/clatterboard.apk
    ```
 
 3. Allow Downloader to install apps when Android asks, then choose **Install**.
@@ -44,20 +46,20 @@ Needs Android TV or Google TV with Android 8 or newer.
 ### From a computer
 
 Turn on developer options and network debugging on the TV, download
-[split-flap.apk](https://github.com/nickhartjes/split-flap/releases/latest/download/split-flap.apk), then:
+[clatterboard.apk](https://github.com/nickhartjes/clatterboard/releases/latest/download/clatterboard.apk), then:
 
 ```sh
 adb connect <tv-address>
-adb install split-flap.apk
+adb install clatterboard.apk
 ```
 
 ### As the screensaver
 
-Choose **OK > Board > Use as screensaver** and pick Split Flap in the TV's own list. Many TVs, Google TV
+Choose **OK > Board > Use as screensaver** and pick Clatterboard in the TV's own list. Many TVs, Google TV
 in particular, have no menu for third-party screensavers. There, set it once from a computer:
 
 ```sh
-adb shell settings put secure screensaver_components com.splitflap.tv/.FlapDreamService
+adb shell settings put secure screensaver_components io.github.nickhartjes.clatterboard/.FlapDreamService
 ```
 
 ### Updates
@@ -66,7 +68,7 @@ The app looks for a new version when it starts and every 6 hours, and downloads 
 Installing closes the board, so it waits until you leave the app or turn the TV off. You can also
 install it at once under **OK > Updates**.
 
-Android asks once for permission: choose **Install** under Updates and allow Split Flap to install
+Android asks once for permission: choose **Install** under Updates and allow Clatterboard to install
 apps. On Android 11 and older, every update needs a confirmation from that same menu. Automatic
 updates can be turned off there. Only files signed with this project's key are accepted.
 
