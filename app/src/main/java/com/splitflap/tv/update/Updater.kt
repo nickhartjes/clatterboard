@@ -150,6 +150,7 @@ class Updater private constructor(private val context: Context) {
         private const val TAG = "Updater"
         private const val LATEST = "https://api.github.com/repos/nickhartjes/split-flap/releases/latest"
         const val INTERVAL_MS = 6 * 60 * 60 * 1000L
+        const val RETRY_MS = 5 * 60 * 1000L
 
         @Volatile private var instance: Updater? = null
 

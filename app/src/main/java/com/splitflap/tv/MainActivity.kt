@@ -66,7 +66,12 @@ class MainActivity : ComponentActivity() {
                 launch { while (true) { delay(120_000); board.shiftPixels() } }
                 launch {
                     store.flow.map { it.autoUpdate }.distinctUntilChanged().collectLatest { on ->
-                        while (on) { updater.check(); delay(Updater.INTERVAL_MS) }
+                        while (on) {
+                            updater.check()
+                            // The TV may have started before its network did.
+                            val failed = updater.state.value is Updater.State.Failed
+                            delay(if (failed) Updater.RETRY_MS else Updater.INTERVAL_MS)
+                        }
                     }
                 }
                 launch {

@@ -87,6 +87,10 @@ private val ROTATIONS = listOf(0, 30, 60, 120, 300)
 
 @Composable
 fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conductor, updater: Updater) {
+    // Keeps the last text while the hint fades out.
+    var hint by remember { mutableStateOf("") }
+    if (toast != null) hint = toast
+
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             open,
@@ -101,9 +105,8 @@ fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conduc
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            val text = remember { toast.orEmpty() }
             Label(
-                text, 18.sp, Ivory,
+                hint, 18.sp, Ivory,
                 Modifier.background(Ground, RoundedCornerShape(6.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
             )
         }
