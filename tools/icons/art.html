@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- The app's icon and banner in the Slate style. tools/icons/draw.sh turns this page into the PNGs. -->
+<!-- The app's icon and banner in the Slate style. tools/icons/draw.sh turns this page into images. -->
 <meta charset="utf-8">
 <style>
   @font-face { font-family: Bebas; src: url(../../app/src/main/res/font/bebas_neue.ttf); }
   html, body { margin: 0; overflow: hidden; }
   #art { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
   .slate { background:
-    radial-gradient(80% 90% at 30% 0%, #6b7686 0%, #6b768600 70%),
-    linear-gradient(160deg, #3b434f, #14181d); }
+    radial-gradient(80% 90% at 28% 0%, #dfe6ee 0%, #dfe6ee00 70%),
+    linear-gradient(155deg, #a9b5c4, #5f6d80); }
   .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
   /* A card is sized by --h; everything in it follows. */
   .card { position: relative; width: calc(var(--h) * var(--w, .74)); height: var(--h);
@@ -17,14 +17,14 @@
   .card::before { content: ''; position: absolute; inset: 40% 0; background: #0c0e11; }
   .half { position: absolute; left: 0; right: 0; height: 49.2%; overflow: hidden; }
   .top { top: 0; border-radius: calc(var(--h) * .095) calc(var(--h) * .095) 0 0;
-    background: linear-gradient(#4a525e, #333a44); box-shadow: inset 0 calc(var(--h) * .008) 0 #ffffff48; }
+    background: linear-gradient(#343b45, #262c34); box-shadow: inset 0 calc(var(--h) * .008) 0 #ffffff48; }
   .low { bottom: 0; border-radius: 0 0 calc(var(--h) * .095) calc(var(--h) * .095);
-    background: linear-gradient(#282d35, #1f242b); box-shadow: inset 0 calc(var(--h) * .006) 0 #ffffff16; }
+    background: linear-gradient(#1e2329, #15191e); box-shadow: inset 0 calc(var(--h) * .006) 0 #ffffff16; }
   .half b { position: absolute; left: 0; right: 0; height: var(--h); line-height: calc(var(--h) * 1.075);
     text-align: center; font: normal calc(var(--h) * var(--f, .98)) Bebas; line-height: calc(var(--h) * 1.075); }
   .top b { top: 0; } .low b { bottom: 0; }
   .leaf { transform-origin: 50% 0; transform: rotateX(var(--tilt, 0deg));
-    background: linear-gradient(#59626f, #3a424d); box-shadow: inset 0 calc(var(--h) * -.012) 0 #ffffff50; }
+    background: linear-gradient(#4a535f, #2d343d); box-shadow: inset 0 calc(var(--h) * -.012) 0 #ffffff50; }
   .shade { position: absolute; inset: 0; background: linear-gradient(#000b, #0006); }
   .pin { position: absolute; top: 44.5%; height: 11%; width: 3.4%; border-radius: 99px; background: linear-gradient(#c3c9d1, #6d747e); }
 </style>
