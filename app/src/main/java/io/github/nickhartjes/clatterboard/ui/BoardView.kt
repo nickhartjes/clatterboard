@@ -54,7 +54,9 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
 
     var speed: FlapSpeed
         get() = engine.speed
-        set(value) { engine.speed = value }
+        set(value) {
+            engine.speed = value
+        }
 
     var style = Style.SLATE
         set(value) {
@@ -93,7 +95,10 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         edge.strokeWidth = maxOf(1f, pitchY * 0.012f)
         buildAtlas()
         buildCasing()
-        pending?.let { pending = null; show(it) }
+        pending?.let {
+            pending = null
+            show(it)
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -206,17 +211,23 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         val count = Drum.SIZE * Ink.entries.size
         val atlasRows = (count + atlasCols - 1) / atlasCols
         val bitmap = Bitmap.createBitmap(
-            atlasCols * (flapW + PAD), atlasRows * (2 * half + 2 * PAD), Bitmap.Config.ARGB_8888,
+            atlasCols * (flapW + PAD),
+            atlasRows * (2 * half + 2 * PAD),
+            Bitmap.Config.ARGB_8888,
         )
         val canvas = Canvas(bitmap)
         typeface = resources.getFont(style.font)
-        for (ink in Ink.entries) for (face in 0 until Drum.SIZE) for (upper in booleanArrayOf(true, false)) {
-            source(face, ink, upper)
-            canvas.save()
-            canvas.clipRect(src)
-            canvas.translate(src.left.toFloat(), src.top.toFloat() - if (upper) 0 else half)
-            drawFace(canvas, face, ink, upper)
-            canvas.restore()
+        for (ink in Ink.entries) {
+            for (face in 0 until Drum.SIZE) {
+                for (upper in booleanArrayOf(true, false)) {
+                    source(face, ink, upper)
+                    canvas.save()
+                    canvas.clipRect(src)
+                    canvas.translate(src.left.toFloat(), src.top.toFloat() - if (upper) 0 else half)
+                    drawFace(canvas, face, ink, upper)
+                    canvas.restore()
+                }
+            }
         }
         atlas = bitmap
     }
@@ -243,6 +254,7 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
             paint.color = style.ink(ink)
             when (val c = Drum.CHARS[face]) {
                 Drum.UP, Drum.DOWN -> drawArrow(canvas, paint, w, h, c == Drum.UP)
+
                 else -> {
                     paint.typeface = typeface
                     paint.textSize = h * 0.8f
@@ -292,15 +304,17 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val inset = (pitchX - flapW) * 0.3f
         val module = RectF()
-        for (row in 0 until rows) for (col in 0 until cols) {
-            val x = originX + col * pitchX
-            val y = originY + row * pitchY
-            module.set(x, y, x + flapW, y + 2 * half + gap)
-            Backdrop.module(canvas, module, flapW * style.corner)
-            paint.color = rgb(style.pin)
-            val pin = pitchY * 0.035f
-            canvas.drawRect(x - inset, y + half - pin, x, y + half + gap + pin, paint)
-            canvas.drawRect(x + flapW, y + half - pin, x + flapW + inset, y + half + gap + pin, paint)
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
+                val x = originX + col * pitchX
+                val y = originY + row * pitchY
+                module.set(x, y, x + flapW, y + 2 * half + gap)
+                Backdrop.module(canvas, module, flapW * style.corner)
+                paint.color = rgb(style.pin)
+                val pin = pitchY * 0.035f
+                canvas.drawRect(x - inset, y + half - pin, x, y + half + gap + pin, paint)
+                canvas.drawRect(x + flapW, y + half - pin, x + flapW + inset, y + half + gap + pin, paint)
+            }
         }
         casing = bitmap
     }

@@ -60,7 +60,14 @@ class LayoutsTest {
         val t = now.toInstant()
         fun d(min: Long, delay: Long, cancelled: Boolean) =
             Departure(t.plusSeconds(min * 60), delay, "Rotterdam Centraal", "IC 29", "11a", true, cancelled)
-        val lines = Layouts.departures("Amsterdam Centraal", ams, true, t, listOf(d(-5, 0, false), d(3, 0, false), d(9, 4, true))).lines()
+        val lines =
+            Layouts.departures(
+                "Amsterdam Centraal",
+                ams,
+                true,
+                t,
+                listOf(d(-5, 0, false), d(3, 0, false), d(9, 4, true)),
+            ).lines()
         assertEquals("AMSTERDAM CENTRAAL     TRK", lines[0])
         assertEquals("19:18 ROTTERDAM  IC29  11A", lines[1])
         assertEquals("19:24 ROTTERDAM  CANCELLED", lines[2])
@@ -68,7 +75,10 @@ class LayoutsTest {
     }
 
     @Test fun quotesLineUp() {
-        val lines = Layouts.quotes("CRYPTO", "EUR", listOf(Quote("BTC", 45485.0, -3.05889), Quote("X", 1.0, 0.01))) { 0 }.lines()
+        val lines =
+            Layouts
+                .quotes("CRYPTO", "EUR", listOf(Quote("BTC", 45485.0, -3.05889), Quote("X", 1.0, 0.01))) { 0 }
+                .lines()
         assertEquals("BTC       45,485  ▼   3.1%", lines[1])
         assertEquals("X              1      0.0%", lines[2])
     }

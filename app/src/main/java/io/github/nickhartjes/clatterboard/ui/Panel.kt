@@ -3,7 +3,6 @@ package io.github.nickhartjes.clatterboard.ui
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.provider.Settings as SystemSettings
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -76,6 +75,7 @@ import io.github.nickhartjes.clatterboard.update.Updater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import android.provider.Settings as SystemSettings
 
 private val Ivory = Color(0xFFF3EFE4)
 private val Muted = Color(0xFFA9A59B)
@@ -106,7 +106,9 @@ fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conduc
             exit = fadeOut(),
         ) {
             Label(
-                hint, 18.sp, Ivory,
+                hint,
+                18.sp,
+                Ivory,
                 Modifier.background(Ground, RoundedCornerShape(6.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
             )
         }
@@ -157,20 +159,29 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                     active = s.mode == mode,
                     modifier = if (mode == initialMode) Modifier.focusRequester(first) else Modifier,
                     onClick = { conductor.select(mode) },
-                    onSide = { store.update { it.copy(rotation = if (on) it.rotation - mode else it.rotation + mode) } },
+                    onSide = {
+                        store.update { it.copy(rotation = if (on) it.rotation - mode else it.rotation + mode) }
+                    },
                 )
             }
 
             item { Heading("Board") }
             item { Choice("Style", Style.entries, s.style, { it.label }) { v -> store.update { it.copy(style = v) } } }
             item {
-                Choice("Rotate modes", ROTATIONS, s.rotateSeconds, { rotationLabel(it) }) { v -> store.update { it.copy(rotateSeconds = v) } }
+                Choice("Rotate modes", ROTATIONS, s.rotateSeconds, {
+                    rotationLabel(it)
+                }) { v -> store.update { it.copy(rotateSeconds = v) } }
             }
-            item { Choice("Flap sound", Volume.entries, s.volume, { it.label }) { v -> store.update { it.copy(volume = v) } } }
+            item {
+                Choice("Flap sound", Volume.entries, s.volume, { it.label }) { v ->
+                    store.update { it.copy(volume = v) }
+                }
+            }
             item {
                 val active = isScreensaver(context)
                 Item("Use as screensaver", value = if (active) "Active" else "Choose") {
-                    val opened = runCatching { context.startActivity(Intent(SystemSettings.ACTION_DREAM_SETTINGS)) }.isSuccess
+                    val opened =
+                        runCatching { context.startActivity(Intent(SystemSettings.ACTION_DREAM_SETTINGS)) }.isSuccess
                     status = when {
                         active -> "Clatterboard is the screensaver."
                         opened -> "Choose Clatterboard in the screensaver list."
@@ -178,12 +189,32 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                     }
                 }
             }
-            item { Toggle("Sound in screensaver", s.screensaverSound) { v -> store.update { it.copy(screensaverSound = v) } } }
-            item { Choice("Flap speed", FlapSpeed.entries, s.speed, { it.label }) { v -> store.update { it.copy(speed = v) } } }
-            item { Choice("Clock colour", Block.entries, s.clockColor, { if (it == Block.WHITE) "PLAIN" else it.name }) { v -> store.update { it.copy(clockColor = v) } } }
+            item {
+                Toggle("Sound in screensaver", s.screensaverSound) { v ->
+                    store.update { it.copy(screensaverSound = v) }
+                }
+            }
+            item {
+                Choice("Flap speed", FlapSpeed.entries, s.speed, { it.label }) { v ->
+                    store.update { it.copy(speed = v) }
+                }
+            }
+            item {
+                Choice("Clock colour", Block.entries, s.clockColor, {
+                    if (it == Block.WHITE) "PLAIN" else it.name
+                }) { v -> store.update { it.copy(clockColor = v) } }
+            }
             item { Toggle("Flip clock seconds", s.clockSeconds) { v -> store.update { it.copy(clockSeconds = v) } } }
-            item { Choice("Time format", listOf(true, false), s.hour24, { if (it) "24 HOUR" else "12 HOUR" }) { v -> store.update { it.copy(hour24 = v) } } }
-            item { Choice("Units", listOf(true, false), s.metric, { if (it) "METRIC" else "IMPERIAL" }) { v -> store.update { it.copy(metric = v) } } }
+            item {
+                Choice("Time format", listOf(true, false), s.hour24, {
+                    if (it) "24 HOUR" else "12 HOUR"
+                }) { v -> store.update { it.copy(hour24 = v) } }
+            }
+            item {
+                Choice("Units", listOf(true, false), s.metric, {
+                    if (it) "METRIC" else "IMPERIAL"
+                }) { v -> store.update { it.copy(metric = v) } }
+            }
 
             item { Heading("Live data") }
             item {
@@ -210,10 +241,20 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                     }
                 }
             }
-            item { Choice("Departures", listOf(true, false), s.trainsOnly, { if (it) "TRAINS" else "ALL TRANSPORT" }) { v -> store.update { it.copy(trainsOnly = v) } } }
+            item {
+                Choice("Departures", listOf(true, false), s.trainsOnly, {
+                    if (it) "TRAINS" else "ALL TRANSPORT"
+                }) { v -> store.update { it.copy(trainsOnly = v) } }
+            }
             item { Choice("News", NewsFeed.entries, s.feed, { it.label }) { v -> store.update { it.copy(feed = v) } } }
-            item { Choice("Sport", League.entries, s.league, { it.label }) { v -> store.update { it.copy(league = v) } } }
-            item { Choice("Currency", Sources.CURRENCIES, s.currency, { it }) { v -> store.update { it.copy(currency = v) } } }
+            item {
+                Choice("Sport", League.entries, s.league, { it.label }) { v -> store.update { it.copy(league = v) } }
+            }
+            item {
+                Choice("Currency", Sources.CURRENCIES, s.currency, { it }) { v ->
+                    store.update { it.copy(currency = v) }
+                }
+            }
 
             item { Heading("Your text") }
             item {
@@ -223,12 +264,18 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
             }
             item {
                 Item("Countdown name", value = s.countdownTitle) {
-                    ask(context, "Countdown name", s.countdownTitle) { t -> store.update { it.copy(countdownTitle = t) } }
+                    ask(context, "Countdown name", s.countdownTitle) { t ->
+                        store.update { it.copy(countdownTitle = t) }
+                    }
                 }
             }
             item {
                 Item("Countdown date", value = s.countdownDate?.toString() ?: "Next New Year") {
-                    ask(context, "Date as year-month-day, for example 2027-07-14", s.countdownDate?.toString().orEmpty()) { t ->
+                    ask(
+                        context,
+                        "Date as year-month-day, for example 2027-07-14",
+                        s.countdownDate?.toString().orEmpty(),
+                    ) { t ->
                         val date = runCatching { LocalDate.parse(t) }.getOrNull()
                         status = if (date == null) "$t is not a date. Use the form 2027-07-14." else null
                         if (date != null) store.update { it.copy(countdownDate = date) }
@@ -241,7 +288,8 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
             item {
                 val u = update
                 Item(
-                    title = if (u is Updater.State.Ready) "Install version ${u.version}" else "Version ${updater.installed}",
+                    title =
+                    if (u is Updater.State.Ready) "Install version ${u.version}" else "Version ${updater.installed}",
                     value = when (u) {
                         Updater.State.Idle -> "Check now"
                         Updater.State.Checking -> "Checking"
@@ -255,11 +303,18 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                     status = null
                     when {
                         u !is Updater.State.Ready -> scope.launch { updater.check() }
+
                         updater.allowed -> updater.install()
+
                         else -> {
-                            val opened = updater.permissionScreen()?.let { runCatching { context.startActivity(it) }.isSuccess } ?: false
-                            status = if (opened) "Allow Clatterboard to install apps, then choose Install again."
-                            else "Allow Clatterboard under Unknown sources in the TV settings."
+                            val opened =
+                                updater.permissionScreen()?.let { runCatching { context.startActivity(it) }.isSuccess }
+                                    ?: false
+                            status = if (opened) {
+                                "Allow Clatterboard to install apps, then choose Install again."
+                            } else {
+                                "Allow Clatterboard under Unknown sources in the TV settings."
+                            }
                         }
                     }
                 }
@@ -268,15 +323,22 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
             item { Heading("Sources") }
             item {
                 Label(
-                    "Weather Open-Meteo.com. Departures Transitous and its open data providers. Aircraft adsb.lol (ODbL). " +
-                        "Crypto CoinGecko. Rates Frankfurter. Scores ESPN. ISS wheretheiss.at. History Wikipedia (CC BY-SA). " +
+                    "Weather Open-Meteo.com. Departures Transitous and its open data providers. " +
+                        "Aircraft adsb.lol (ODbL). " +
+                        "Crypto CoinGecko. Rates Frankfurter. Scores ESPN. ISS wheretheiss.at. " +
+                        "History Wikipedia (CC BY-SA). " +
                         "Flap sound cut from mab-bigboard by mab, freesound.org (CC BY 3.0). Typefaces Barlow, Bebas Neue, B612 and Arvo (OFL).",
-                    13.sp, Muted, Modifier.padding(horizontal = 12.dp), maxLines = 12,
+                    13.sp,
+                    Muted,
+                    Modifier.padding(horizontal = 12.dp),
+                    maxLines = 12,
                 )
             }
         }
         Label(
-            status ?: (update as? Updater.State.Failed)?.reason ?: "OK shows a mode.  ◀ ▶ puts it in or out of rotation.", 14.sp,
+            status ?: (update as? Updater.State.Failed)?.reason
+                ?: "OK shows a mode.  ◀ ▶ puts it in or out of rotation.",
+            14.sp,
             if (status != null) Amber else Muted,
             Modifier.fillMaxWidth().background(Color(0xFF1C2027)).padding(horizontal = 32.dp, vertical = 12.dp),
             maxLines = 3,
@@ -307,7 +369,8 @@ private fun Toggle(title: String, value: Boolean, onChange: (Boolean) -> Unit) =
     Choice(title, listOf(false, true), value, { if (it) "ON" else "OFF" }, onChange)
 
 @Composable
-private fun Heading(text: String) = Label(text, 22.sp, Amber, Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp))
+private fun Heading(text: String) =
+    Label(text, 22.sp, Amber, Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp))
 
 /** One focusable row. Left and right on the remote call [onSide] with -1 or 1. */
 @Composable
@@ -355,14 +418,23 @@ private fun Item(
 }
 
 @Composable
-private fun Label(text: String, size: TextUnit, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1) = BasicText(
-    text, modifier,
-    style = TextStyle(color = color, fontSize = size, fontFamily = Barlow),
-    maxLines = maxLines, overflow = TextOverflow.Ellipsis,
-)
+private fun Label(text: String, size: TextUnit, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1) =
+    BasicText(
+        text,
+        modifier,
+        style = TextStyle(color = color, fontSize = size, fontFamily = Barlow),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
 
 /** The platform dialog brings up the TV keyboard reliably on every device. */
-private fun ask(context: Context, title: String, current: String, multiline: Boolean = false, onDone: (String) -> Unit) {
+private fun ask(
+    context: Context,
+    title: String,
+    current: String,
+    multiline: Boolean = false,
+    onDone: (String) -> Unit,
+) {
     val input = EditText(context).apply {
         setText(current)
         setSelection(text.length)
@@ -371,7 +443,10 @@ private fun ask(context: Context, title: String, current: String, multiline: Boo
         if (!multiline) imeOptions = EditorInfo.IME_ACTION_DONE
     }
     val margin = (24 * context.resources.displayMetrics.density).toInt()
-    val frame = FrameLayout(context).apply { setPadding(margin, margin / 2, margin, 0); addView(input) }
+    val frame = FrameLayout(context).apply {
+        setPadding(margin, margin / 2, margin, 0)
+        addView(input)
+    }
     fun finish() = input.text.toString().trim().let { if (it.isNotEmpty()) onDone(it) }
     val dialog = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
         .setTitle(title)
@@ -381,7 +456,12 @@ private fun ask(context: Context, title: String, current: String, multiline: Boo
         .create()
     if (!multiline) {
         input.setOnEditorActionListener { _, action, _ ->
-            (action == EditorInfo.IME_ACTION_DONE).also { if (it) { finish(); dialog.dismiss() } }
+            (action == EditorInfo.IME_ACTION_DONE).also {
+                if (it) {
+                    finish()
+                    dialog.dismiss()
+                }
+            }
         }
     }
     dialog.show()

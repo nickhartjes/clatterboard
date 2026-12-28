@@ -19,8 +19,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nickhartjes.clatterboard.modes.Conductor
 import io.github.nickhartjes.clatterboard.modes.Mode
-import io.github.nickhartjes.clatterboard.ui.Stage
 import io.github.nickhartjes.clatterboard.ui.Panel
+import io.github.nickhartjes.clatterboard.ui.Stage
 import io.github.nickhartjes.clatterboard.update.Updater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -55,7 +55,12 @@ class MainActivity : ComponentActivity() {
                 Panel(panelOpen, toast, store, conductor, updater)
             }
         }
-        setContentView(FrameLayout(this).apply { addView(stage); addView(overlay) })
+        setContentView(
+            FrameLayout(this).apply {
+                addView(stage)
+                addView(overlay)
+            },
+        )
 
         lifecycleScope.launch {
             store.flow.collect { stage.apply(it) }
@@ -63,7 +68,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { conductor.run() }
-                launch { while (true) { delay(120_000); stage.shiftPixels() } }
+                launch {
+                    while (true) {
+                        delay(120_000)
+                        stage.shiftPixels()
+                    }
+                }
                 launch {
                     store.flow.map { it.autoUpdate }.distinctUntilChanged().collectLatest { on ->
                         while (on) {
@@ -76,7 +86,11 @@ class MainActivity : ComponentActivity() {
                 }
                 launch {
                     updater.state.collect {
-                        if (it is Updater.State.Ready && !panelOpen) say("VERSION ${it.version} IS READY. PRESS OK, THEN GO TO UPDATES")
+                        if (it is Updater.State.Ready &&
+                            !panelOpen
+                        ) {
+                            say("VERSION ${it.version} IS READY. PRESS OK, THEN GO TO UPDATES")
+                        }
                     }
                 }
             }
@@ -100,13 +114,22 @@ class MainActivity : ComponentActivity() {
         if (panelOpen) return super.dispatchKeyEvent(event)
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_CHANNEL_DOWN -> if (down) conductor.step(-1)
+
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_CHANNEL_UP -> if (down) conductor.step(1)
+
             KeyEvent.KEYCODE_DPAD_UP -> if (down) conductor.turnPage(-1)
+
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) conductor.turnPage(1)
+
             // Opens on release; otherwise that release would land on the panel's first row.
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> if (!down) panelOpen = true
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> if (!down) {
+                panelOpen =
+                    true
+            }
+
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE ->
                 if (down && event.repeatCount == 0) toggleRotation()
+
             else -> return super.dispatchKeyEvent(event)
         }
         return true

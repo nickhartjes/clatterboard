@@ -20,23 +20,39 @@ data class Place(val name: String, val lat: Double, val lon: Double, val zone: S
 data class Station(val id: String, val name: String, val zone: String)
 
 data class Weather(
-    val temp: Double, val feels: Double, val humidity: Int, val wind: Double, val code: Int,
-    val days: List<Day>, val sunrise: LocalTime, val sunset: LocalTime,
+    val temp: Double,
+    val feels: Double,
+    val humidity: Int,
+    val wind: Double,
+    val code: Int,
+    val days: List<Day>,
+    val sunrise: LocalTime,
+    val sunset: LocalTime,
 ) {
     data class Day(val date: LocalDate, val code: Int, val max: Double, val min: Double, val rain: Int)
 }
 
 data class Departure(
-    val time: Instant, val delayMin: Long, val destination: String, val line: String,
-    val track: String, val live: Boolean, val cancelled: Boolean,
+    val time: Instant,
+    val delayMin: Long,
+    val destination: String,
+    val line: String,
+    val track: String,
+    val live: Boolean,
+    val cancelled: Boolean,
 )
 
 data class Aircraft(val callsign: String, val type: String, val altitudeFt: Int, val distanceKm: Double)
 data class Iss(val lat: Double, val lon: Double, val altitudeKm: Double, val speedKmh: Double, val daylight: Boolean)
 data class Quote(val symbol: String, val price: Double, val change: Double)
 data class Game(
-    val home: String, val away: String, val homeScore: String, val awayScore: String,
-    val state: State, val start: Instant, val clock: String,
+    val home: String,
+    val away: String,
+    val homeScore: String,
+    val awayScore: String,
+    val state: State,
+    val start: Instant,
+    val clock: String,
 ) {
     enum class State { UPCOMING, LIVE, FINISHED }
 }
@@ -74,7 +90,8 @@ class Sources {
             Http.text(
                 "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}" +
                     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+                    ",sunrise,sunset" +
                     "&timezone=auto&forecast_days=5$units",
             ),
         )
@@ -98,7 +115,9 @@ class Sources {
     }
 
     val crypto = Cached<String, List<Quote>>(90 * SECOND, 30 * MINUTE) {
-        Parse.crypto(Http.text("https://api.coingecko.com/api/v3/coins/markets?vs_currency=${it.lowercase()}&ids=$COINS"))
+        Parse.crypto(
+            Http.text("https://api.coingecko.com/api/v3/coins/markets?vs_currency=${it.lowercase()}&ids=$COINS"),
+        )
     }
 
     val currencies = Cached<String, List<Quote>>(HOUR, 48 * HOUR) { base ->
@@ -113,7 +132,12 @@ class Sources {
 
     val history = Cached<LocalDate, List<HistoricEvent>>(24 * HOUR, 48 * HOUR) {
         Parse.history(
-            Http.text("https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/%02d/%02d".format(it.monthValue, it.dayOfMonth)),
+            Http.text(
+                "https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/%02d/%02d".format(
+                    it.monthValue,
+                    it.dayOfMonth,
+                ),
+            ),
         )
     }
 
@@ -169,46 +193,49 @@ object Parse {
         }.take(15).ifEmpty { error("Feed has no items") }
     }
 
-    fun departures(json: String): List<Departure> =
-        JSONObject(json).getJSONArray("stopTimes").objects().mapNotNull {
-            val place = it.getJSONObject("place")
-            val time = place.optString("departure").ifEmpty { return@mapNotNull null }
-            val planned = Instant.parse(place.optString("scheduledDeparture").ifEmpty { time })
-            Departure(
-                time = Instant.parse(time),
-                delayMin = (Instant.parse(time).epochSecond - planned.epochSecond) / 60,
-                destination = it.optString("headsign"),
-                line = it.optString("displayName").ifEmpty { it.optString("routeShortName") }.substringBefore(" ("),
-                track = place.optString("track"),
-                live = it.optBoolean("realTime"),
-                cancelled = it.optBoolean("cancelled") || it.optBoolean("tripCancelled") || place.optBoolean("cancelled"),
-            )
+    fun departures(json: String): List<Departure> = JSONObject(json).getJSONArray("stopTimes").objects().mapNotNull {
+        val place = it.getJSONObject("place")
+        val time = place.optString("departure").ifEmpty { return@mapNotNull null }
+        val planned = Instant.parse(place.optString("scheduledDeparture").ifEmpty { time })
+        Departure(
+            time = Instant.parse(time),
+            delayMin = (Instant.parse(time).epochSecond - planned.epochSecond) / 60,
+            destination = it.optString("headsign"),
+            line = it.optString("displayName").ifEmpty { it.optString("routeShortName") }.substringBefore(" ("),
+            track = place.optString("track"),
+            live = it.optBoolean("realTime"),
+            cancelled =
+            it.optBoolean("cancelled") || it.optBoolean("tripCancelled") || place.optBoolean("cancelled"),
+        )
+    }
+        // Overlapping timetables list some trains twice, with slightly different names.
+        .sortedBy { it.track.isEmpty() }
+        .distinctBy { d ->
+            Triple(d.time.epochSecond / 60 - d.delayMin, d.line, d.destination.takeWhile(Char::isLetter))
         }
-            // Overlapping timetables list some trains twice, with slightly different names.
-            .sortedBy { it.track.isEmpty() }
-            .distinctBy { d ->
-                Triple(d.time.epochSecond / 60 - d.delayMin, d.line, d.destination.takeWhile(Char::isLetter))
-            }
-            .sortedBy { it.time }.toList()
+        .sortedBy { it.time }.toList()
 
-    fun aircraft(json: String): List<Aircraft> =
-        JSONObject(json).getJSONArray("ac").objects().mapNotNull {
-            val flight = it.optString("flight").trim()
-            val altitude = it.optInt("alt_baro", -1) // the text "ground" when parked or taxiing
-            if (flight.isEmpty() || altitude < 0) return@mapNotNull null
-            Aircraft(flight, it.optString("t"), altitude, it.optDouble("dst", 0.0) * 1.852)
-        }.sortedBy { it.distanceKm }.toList()
+    fun aircraft(json: String): List<Aircraft> = JSONObject(json).getJSONArray("ac").objects().mapNotNull {
+        val flight = it.optString("flight").trim()
+        val altitude = it.optInt("alt_baro", -1) // the text "ground" when parked or taxiing
+        if (flight.isEmpty() || altitude < 0) return@mapNotNull null
+        Aircraft(flight, it.optString("t"), altitude, it.optDouble("dst", 0.0) * 1.852)
+    }.sortedBy { it.distanceKm }.toList()
 
     fun iss(json: String): Iss = JSONObject(json).let {
         Iss(
-            it.getDouble("latitude"), it.getDouble("longitude"), it.getDouble("altitude"),
-            it.getDouble("velocity"), it.optString("visibility") == "daylight",
+            it.getDouble("latitude"),
+            it.getDouble("longitude"),
+            it.getDouble("altitude"),
+            it.getDouble("velocity"),
+            it.optString("visibility") == "daylight",
         )
     }
 
     fun crypto(json: String): List<Quote> = JSONArray(json).objects().map {
         Quote(
-            it.getString("symbol").uppercase(), it.getDouble("current_price"),
+            it.getString("symbol").uppercase(),
+            it.getDouble("current_price"),
             it.optDouble("price_change_percentage_24h", 0.0),
         )
     }.toList()
@@ -232,8 +259,10 @@ object Parse {
         val status = e.getJSONObject("status")
         val type = status.getJSONObject("type")
         Game(
-            home.getJSONObject("team").optString("abbreviation"), away.getJSONObject("team").optString("abbreviation"),
-            home.optString("score", "0"), away.optString("score", "0"),
+            home.getJSONObject("team").optString("abbreviation"),
+            away.getJSONObject("team").optString("abbreviation"),
+            home.optString("score", "0"),
+            away.optString("score", "0"),
             when (type.getString("state")) {
                 "in" -> Game.State.LIVE
                 "post" -> Game.State.FINISHED
@@ -244,15 +273,18 @@ object Parse {
         )
     }.sortedWith(compareBy({ it.state != Game.State.LIVE }, { it.start })).toList()
 
-    fun history(json: String): List<HistoricEvent> =
-        JSONObject(json).getJSONArray("selected").objects().map {
-            HistoricEvent(it.getInt("year"), it.getString("text"))
-        }.toList()
+    fun history(json: String): List<HistoricEvent> = JSONObject(json).getJSONArray("selected").objects().map {
+        HistoricEvent(it.getInt("year"), it.getString("text"))
+    }.toList()
 
-    fun place(json: String): Place? =
-        JSONObject(json).optJSONArray("results")?.optJSONObject(0)?.let {
-            Place(it.getString("name"), it.getDouble("latitude"), it.getDouble("longitude"), it.optString("timezone", "UTC"))
-        }
+    fun place(json: String): Place? = JSONObject(json).optJSONArray("results")?.optJSONObject(0)?.let {
+        Place(
+            it.getString("name"),
+            it.getDouble("latitude"),
+            it.getDouble("longitude"),
+            it.optString("timezone", "UTC"),
+        )
+    }
 
     /** The busiest stop with trains that matches the query, so a city name finds its main station. */
     fun station(json: String, query: String): Station? {
@@ -266,7 +298,11 @@ object Parse {
         val best = withTrains.filter { s -> words.all { it in s.getString("name").lowercase() } }
             .maxByOrNull { it.optDouble("importance", 0.0) }
             ?: withTrains.firstOrNull() ?: stops.firstOrNull() ?: return null
-        return Station(best.getString("id"), best.getString("name"), best.optString("tz").ifEmpty { ZoneId.systemDefault().id })
+        return Station(
+            best.getString("id"),
+            best.getString("name"),
+            best.optString("tz").ifEmpty { ZoneId.systemDefault().id },
+        )
     }
 
     private fun JSONArray.objects(): Sequence<JSONObject> = (0 until length()).asSequence().map(::getJSONObject)

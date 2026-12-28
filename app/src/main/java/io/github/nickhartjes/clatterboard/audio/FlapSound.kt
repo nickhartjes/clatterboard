@@ -11,7 +11,10 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 enum class Volume(val label: String, val gain: Float) {
-    OFF("OFF", 0f), LOW("LOW", 0.35f), MEDIUM("MEDIUM", 0.7f), HIGH("HIGH", 1.2f)
+    OFF("OFF", 0f),
+    LOW("LOW", 0.35f),
+    MEDIUM("MEDIUM", 0.7f),
+    HIGH("HIGH", 1.2f),
 }
 
 /**
@@ -66,7 +69,10 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
             if (running) return
             running = true
         }
-        thread = Thread(::mix, "flap-mixer").apply { priority = Thread.MAX_PRIORITY; start() }
+        thread = Thread(::mix, "flap-mixer").apply {
+            priority = Thread.MAX_PRIORITY
+            start()
+        }
     }
 
     fun stop() {
@@ -123,7 +129,11 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
                 var n: Int
                 synchronized(lock) {
                     if (running && queued == 0 && voices == 0 && silentBlocks > IDLE_BLOCKS) {
-                        if (playing) { track.pause(); track.flush(); playing = false }
+                        if (playing) {
+                            track.pause()
+                            track.flush()
+                            playing = false
+                        }
                         while (running && queued == 0) lock.wait()
                     }
                     if (!running) return
@@ -136,7 +146,10 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
                     track.play()
                     playing = true
                     silentBlocks = 0
-                    if (n > 0) { epochNs = time[0]; epochFrame = frame + LOOKAHEAD }
+                    if (n > 0) {
+                        epochNs = time[0]
+                        epochFrame = frame + LOOKAHEAD
+                    }
                 }
 
                 for (i in 0 until n) {
@@ -153,10 +166,24 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
                     val m = if (heavy) module[i] - HEAVY else module[i] % modules
                     val hit = Random.nextInt(hitCount)
                     val pan = 0.12f + 0.76f * (m % cols) / (cols - 1f)
-                    val gain = (0.55f + Random.nextFloat() * 0.45f) * if (heavy) 1.9f else if (last) 1.35f else 1f
+                    val gain = (0.55f + Random.nextFloat() * 0.45f) * if (heavy) {
+                        1.9f
+                    } else if (last) {
+                        1.35f
+                    } else {
+                        1f
+                    }
                     vPos[voices] = (hit * HIT_LENGTH).toFloat()
                     vEnd[voices] = (hit + 1) * HIT_LENGTH - 1
-                    vRate[voices] = moduleRate[m] * (0.97f + Random.nextFloat() * 0.06f) * if (heavy) 0.55f else if (last) 0.88f else 1f
+                    vRate[voices] =
+                        moduleRate[m] * (0.97f + Random.nextFloat() * 0.06f) *
+                        if (heavy) {
+                            0.55f
+                        } else if (last) {
+                            0.88f
+                        } else {
+                            1f
+                        }
                     vLeft[voices] = gain * sqrt(1 - pan)
                     vRight[voices] = gain * sqrt(pan)
                     vWait[voices] = (at - frame).toInt()
@@ -185,8 +212,12 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
                     vPos[v] = pos
                     if (pos >= end) {
                         voices--
-                        vPos[v] = vPos[voices]; vEnd[v] = vEnd[voices]; vRate[v] = vRate[voices]
-                        vLeft[v] = vLeft[voices]; vRight[v] = vRight[voices]; vWait[v] = vWait[voices]
+                        vPos[v] = vPos[voices]
+                        vEnd[v] = vEnd[voices]
+                        vRate[v] = vRate[voices]
+                        vLeft[v] = vLeft[voices]
+                        vRight[v] = vRight[voices]
+                        vWait[v] = vWait[voices]
                     } else {
                         v++
                     }

@@ -33,7 +33,14 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
     suspend fun run() {
         combine(store.flow, nudge) { s, n ->
             // Sound, speed, style and updates do not change what is shown, so they must not restart the mode.
-            s.copy(volume = Volume.OFF, speed = FlapSpeed.STATION, screensaverSound = false, style = Style.SLATE, autoUpdate = true) to n
+            s.copy(
+                volume = Volume.OFF,
+                speed = FlapSpeed.STATION,
+                screensaverSound = false,
+                style = Style.SLATE,
+                autoUpdate = true,
+            ) to
+                n
         }.distinctUntilChanged().collectLatest { (s, _) -> play(s) }
     }
 
@@ -97,26 +104,52 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
         val now = ZonedDateTime.now()
         return when (s.mode) {
             Mode.FLIP_CLOCK -> error("Not a board")
+
             Mode.CLOCK -> listOf(Layouts.clock(now, s.hour24, s.clockColor))
+
             Mode.WORLD -> listOf(Layouts.world(Instant.now(), s.place, s.hour24))
-            Mode.WEATHER -> place(s).let { listOf(Layouts.weather(it, sources.weather.get(it to s.metric), s.metric, s.hour24)) }
+
+            Mode.WEATHER -> place(s).let {
+                listOf(Layouts.weather(it, sources.weather.get(it to s.metric), s.metric, s.hour24))
+            }
+
             Mode.DEPARTURES -> station(s).let {
                 val list = sources.departures.get(it to s.trainsOnly)
                 listOf(Layouts.departures(it.name, Layouts.zoneOf(it.zone), s.hour24, Instant.now(), list))
             }
+
             Mode.FLIGHTS -> place(s).let { listOf(Layouts.flights(it, s.metric, sources.aircraft.get(it))) }
+
             Mode.NEWS -> Layouts.news(s.feed.label, now.toLocalTime(), s.hour24, sources.news.get(s.feed))
+
             Mode.SPORT -> Layouts.sport(s.league.label, ZoneId.systemDefault(), s.hour24, sources.games.get(s.league))
+
             Mode.CRYPTO -> listOf(
-                Layouts.quotes("CRYPTO", s.currency, sources.crypto.get(s.currency)) { if (it >= 1000) 0 else if (it >= 1) 2 else 4 },
+                Layouts.quotes("CRYPTO", s.currency, sources.crypto.get(s.currency)) {
+                    if (it >= 1000) {
+                        0
+                    } else if (it >= 1) {
+                        2
+                    } else {
+                        4
+                    }
+                },
             )
+
             Mode.CURRENCIES -> listOf(
-                Layouts.quotes("1 ${s.currency} IS", "RATE", sources.currencies.get(s.currency)) { if (it >= 100) 2 else 4 },
+                Layouts.quotes("1 ${s.currency} IS", "RATE", sources.currencies.get(s.currency)) {
+                    if (it >= 100) 2 else 4
+                },
             )
+
             Mode.SPACE -> listOf(Layouts.space(sources.iss.get(Unit), s.place, s.metric))
+
             Mode.HISTORY -> LocalDate.now().let { Layouts.history(it, sources.history.get(it)) }
+
             Mode.COUNTDOWN -> listOf(Layouts.countdown(s.countdownTitle, s.countdownDate, now))
+
             Mode.MESSAGE -> listOf(Layouts.message(s.message))
+
             Mode.ART -> listOf(Layouts.art(Math.floorMod(page[Mode.ART.ordinal], 30)))
         }
     }

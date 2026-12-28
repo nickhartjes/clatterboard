@@ -100,7 +100,9 @@ class Updater private constructor(private val context: Context) {
         mutable.value = State.Installing(ready.version)
         try {
             val result = PendingIntent.getBroadcast(
-                context, ready.session, Intent(context, UpdateReceiver::class.java),
+                context,
+                ready.session,
+                Intent(context, UpdateReceiver::class.java),
                 // The system adds the outcome to this intent, so it has to be mutable.
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0,
@@ -131,14 +133,20 @@ class Updater private constructor(private val context: Context) {
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+
             PackageInstaller.STATUS_SUCCESS -> Unit // this process is about to be replaced
+
             else -> {
                 Log.w(TAG, "Install status $status: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
                 mutable.value = State.Failed(
                     when (status) {
                         PackageInstaller.STATUS_FAILURE_ABORTED -> "Update cancelled"
-                        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Update has a different signature. Reinstall the app."
+
+                        PackageInstaller.STATUS_FAILURE_CONFLICT ->
+                            "Update has a different signature. Reinstall the app."
+
                         PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough storage for the update"
+
                         else -> "Install failed"
                     },
                 )

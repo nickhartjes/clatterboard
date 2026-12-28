@@ -59,7 +59,11 @@ class Cached<K, V>(
         val recent = failure?.takeIf { now - failedAt < RETRY_MS }
         if (recent == null) {
             try {
-                return load(k).also { value = it; loadedAt = clock(); failure = null }
+                return load(k).also {
+                    value = it
+                    loadedAt = clock()
+                    failure = null
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -71,5 +75,7 @@ class Cached<K, V>(
         throw failure!!
     }
 
-    private companion object { const val RETRY_MS = 20_000L }
+    private companion object {
+        const val RETRY_MS = 20_000L
+    }
 }

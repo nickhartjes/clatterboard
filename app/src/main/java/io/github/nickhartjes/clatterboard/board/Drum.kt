@@ -10,7 +10,8 @@ enum class Block(val argb: Int) {
     GREEN(0xFF3F9B4F.toInt()),
     BLUE(0xFF2E78C7.toInt()),
     VIOLET(0xFF7B4BA8.toInt()),
-    WHITE(0xFFF0ECE0.toInt());
+    WHITE(0xFFF0ECE0.toInt()),
+    ;
 
     val face: Int get() = Drum.FIRST_BLOCK + ordinal
 }

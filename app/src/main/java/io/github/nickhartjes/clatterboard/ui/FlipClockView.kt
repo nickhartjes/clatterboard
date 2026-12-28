@@ -137,7 +137,13 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
             canvas.save()
             canvas.clipRect(0f, y, s, y + s / 2)
             paint.shader = LinearGradient(
-                0f, y, 0f, y + s / 2, Backdrop.opaque(colors.first), Backdrop.opaque(colors.second), Shader.TileMode.CLAMP,
+                0f,
+                y,
+                0f,
+                y + s / 2,
+                Backdrop.opaque(colors.first),
+                Backdrop.opaque(colors.second),
+                Shader.TileMode.CLAMP,
             )
             canvas.drawRoundRect(0f, 0f, s, s, radius, radius, paint)
             canvas.restore()
@@ -203,8 +209,11 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
 
     private fun half(canvas: Canvas, face: Bitmap, r: RectF, upper: Boolean) {
         canvas.save()
-        if (upper) canvas.clipRect(r.left, r.top, r.right, r.centerY() - gap / 2)
-        else canvas.clipRect(r.left, r.centerY() + gap / 2, r.right, r.bottom)
+        if (upper) {
+            canvas.clipRect(r.left, r.top, r.right, r.centerY() - gap / 2)
+        } else {
+            canvas.clipRect(r.left, r.centerY() + gap / 2, r.right, r.bottom)
+        }
         canvas.drawBitmap(face, r.left, r.top, bitmapPaint)
         canvas.restore()
     }
@@ -251,7 +260,14 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
     }
 
     private fun corners(a: FloatArray, l1: Float, r1: Float, y1: Float, l2: Float, r2: Float, y2: Float) {
-        a[0] = l1; a[1] = y1; a[2] = r1; a[3] = y1; a[4] = r2; a[5] = y2; a[6] = l2; a[7] = y2
+        a[0] = l1
+        a[1] = y1
+        a[2] = r1
+        a[3] = y1
+        a[4] = r2
+        a[5] = y2
+        a[6] = l2
+        a[7] = y2
     }
 
     private companion object {

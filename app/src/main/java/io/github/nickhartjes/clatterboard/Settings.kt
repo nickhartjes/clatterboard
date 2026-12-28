@@ -59,7 +59,9 @@ class SettingsStore private constructor(context: Context) {
     private fun load(): Settings {
         val d = Settings()
         return Settings(
-            place = json("place") { Place(it.getString("name"), it.getDouble("lat"), it.getDouble("lon"), it.getString("zone")) },
+            place = json("place") {
+                Place(it.getString("name"), it.getDouble("lat"), it.getDouble("lon"), it.getString("zone"))
+            },
             station = json("station") { Station(it.getString("id"), it.getString("name"), it.getString("zone")) },
             trainsOnly = prefs.getBoolean("trainsOnly", d.trainsOnly),
             feed = enum("feed", d.feed),
@@ -78,15 +80,25 @@ class SettingsStore private constructor(context: Context) {
             clockSeconds = prefs.getBoolean("clockSeconds", d.clockSeconds),
             message = prefs.getString("message", null) ?: d.message,
             countdownTitle = prefs.getString("countdownTitle", null) ?: d.countdownTitle,
-            countdownDate = prefs.getString("countdownDate", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            countdownDate = prefs.getString("countdownDate", null)?.let {
+                runCatching { LocalDate.parse(it) }.getOrNull()
+            },
             autoUpdate = prefs.getBoolean("autoUpdate", d.autoUpdate),
             mode = enum("mode", d.mode),
         )
     }
 
     private fun save(s: Settings) = prefs.edit().apply {
-        putString("place", s.place?.let { JSONObject(mapOf("name" to it.name, "lat" to it.lat, "lon" to it.lon, "zone" to it.zone)).toString() })
-        putString("station", s.station?.let { JSONObject(mapOf("id" to it.id, "name" to it.name, "zone" to it.zone)).toString() })
+        putString(
+            "place",
+            s.place?.let {
+                JSONObject(mapOf("name" to it.name, "lat" to it.lat, "lon" to it.lon, "zone" to it.zone)).toString()
+            },
+        )
+        putString(
+            "station",
+            s.station?.let { JSONObject(mapOf("id" to it.id, "name" to it.name, "zone" to it.zone)).toString() },
+        )
         putBoolean("trainsOnly", s.trainsOnly)
         putString("feed", s.feed.name)
         putString("league", s.league.name)

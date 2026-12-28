@@ -35,7 +35,12 @@ class FlapDreamService : DreamService() {
                 }
             }
             launch { conductor.run() }
-            launch { while (true) { delay(120_000); stage.shiftPixels() } }
+            launch {
+                while (true) {
+                    delay(120_000)
+                    stage.shiftPixels()
+                }
+            }
         }
     }
 

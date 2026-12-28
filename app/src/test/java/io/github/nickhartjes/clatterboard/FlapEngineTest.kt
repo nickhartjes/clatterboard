@@ -29,10 +29,12 @@ class FlapEngineTest {
         engine.show(board("D"), 0)
         var landings = 0
         var lasts = 0
-        for (t in 0L until 3000 step 16) engine.forEachLanding(t * ms, (t + 16) * ms) { cell, _, last ->
-            assertEquals(0, cell)
-            landings++
-            if (last) lasts++
+        for (t in 0L until 3000 step 16) {
+            engine.forEachLanding(t * ms, (t + 16) * ms) { cell, _, last ->
+                assertEquals(0, cell)
+                landings++
+                if (last) lasts++
+            }
         }
         assertEquals(4, landings) // A B C D
         assertEquals(1, lasts)

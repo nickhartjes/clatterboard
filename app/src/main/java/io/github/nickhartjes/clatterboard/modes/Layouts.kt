@@ -49,8 +49,18 @@ object Layouts {
 
     fun flipClock(now: ZonedDateTime, h24: Boolean, seconds: Boolean): FlipTime {
         val hour = if (h24) "%02d".format(now.hour) else ((now.hour + 11) % 12 + 1).toString()
-        val cards = listOf(hour, "%02d".format(now.minute)) + if (seconds) listOf("%02d".format(now.second)) else emptyList()
-        return FlipTime(cards, if (h24) null else if (now.hour < 12) "AM" else "PM")
+        val cards =
+            listOf(hour, "%02d".format(now.minute)) + if (seconds) listOf("%02d".format(now.second)) else emptyList()
+        return FlipTime(
+            cards,
+            if (h24) {
+                null
+            } else if (now.hour < 12) {
+                "AM"
+            } else {
+                "PM"
+            },
+        )
     }
 
     fun world(now: Instant, home: Place?, h24: Boolean) = board {
@@ -141,7 +151,14 @@ object Layouts {
 
     /** Columns: home 0-3, score 5-11, away 13-16, state 18-25. */
     fun sport(league: String, zone: ZoneId, h24: Boolean, games: List<Game>): List<Board> {
-        if (games.isEmpty()) return listOf(board { header(league); paragraph(BODY, "NO GAMES TODAY") })
+        if (games.isEmpty()) {
+            return listOf(
+                board {
+                    header(league)
+                    paragraph(BODY, "NO GAMES TODAY")
+                },
+            )
+        }
         return games.chunked(Board.ROWS - 1).map { page ->
             board {
                 header(league)
@@ -175,7 +192,11 @@ object Layouts {
             right(15, row, String.format(Locale.ENGLISH, "%,.${decimals(q.price)}f", q.price))
             val change = String.format(Locale.ENGLISH, "%.1f%%", abs(q.change))
             val flat = change == "0.0%"
-            val ink = when { flat -> Ink.WHITE; q.change > 0 -> Ink.GREEN; else -> Ink.RED }
+            val ink = when {
+                flat -> Ink.WHITE;
+                q.change > 0 -> Ink.GREEN;
+                else -> Ink.RED
+            }
             if (!flat) text(18, row, (if (q.change > 0) Drum.UP else Drum.DOWN).toString(), ink)
             right(LAST, row, change, ink)
         }
@@ -210,10 +231,12 @@ object Layouts {
         center(0, title, Ink.AMBER)
         when {
             left.isNegative || left.isZero -> paragraph(BODY, "THE DAY IS HERE", Ink.GREEN)
+
             left.toDays() > 0 -> {
                 bigDigits(1 + 1, left.toDays().toString().takeLast(5), Block.WHITE)
                 center(7, "DAYS ${left.toHours() % 24} HOURS")
             }
+
             else -> {
                 // Round up, so the board reaches 00:00 exactly at midnight.
                 val minutes = (left.seconds + 59) / 60
@@ -230,15 +253,17 @@ object Layouts {
         val n = Block.entries.size
         val pattern = tick / ART_STEPS % 5
         val t = tick % ART_STEPS
-        for (r in 0 until rows) for (c in 0 until cols) {
-            val i = when (pattern) {
-                0 -> c / 2 + r + t // diagonal rainbow
-                1 -> maxOf(abs(2 * c - cols + 1) / 4, abs(2 * r - rows + 1) / 2) + t // rings
-                2 -> r + t // horizon
-                3 -> ((c / 2 + r) % 2) * 3 + t // checkerboard
-                else -> (c * 7 + r * 13 + c * r) + t // confetti
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val i = when (pattern) {
+                    0 -> c / 2 + r + t // diagonal rainbow
+                    1 -> maxOf(abs(2 * c - cols + 1) / 4, abs(2 * r - rows + 1) / 2) + t // rings
+                    2 -> r + t // horizon
+                    3 -> ((c / 2 + r) % 2) * 3 + t // checkerboard
+                    else -> (c * 7 + r * 13 + c * r) + t // confetti
+                }
+                block(c, r, Block.entries[i % n])
             }
-            block(c, r, Block.entries[i % n])
         }
     }
 

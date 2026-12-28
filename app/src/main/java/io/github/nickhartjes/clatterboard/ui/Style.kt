@@ -31,21 +31,40 @@ enum class Style(
         shine = 0x14, corner = 0.1f, font = R.font.bebas_neue,
     ),
     MIDNIGHT(
-        "MIDNIGHT", 0x141415 to 0x0E0E0F, 0x111112 to 0x0A0A0B, 0x050506 to 0x000000, 0x262628,
+        "MIDNIGHT",
+        0x141415 to 0x0E0E0F,
+        0x111112 to 0x0A0A0B,
+        0x050506 to 0x000000,
+        0x262628,
         listOf(0xF3EFE4, 0xF5B52E, 0x63C66F, 0xF0574A, 0x6DB3F2),
     ),
     CHARCOAL(
-        "CHARCOAL", 0x2C2C2E to 0x212123, 0x29292B to 0x1C1C1E, 0x141416 to 0x0B0B0C, 0x4A4A4C,
-        listOf(0xF3EFE4, 0xF5B52E, 0x63C66F, 0xF0574A, 0x6DB3F2), shine = 0x24,
+        "CHARCOAL",
+        0x2C2C2E to 0x212123,
+        0x29292B to 0x1C1C1E,
+        0x141416 to 0x0B0B0C,
+        0x4A4A4C,
+        listOf(0xF3EFE4, 0xF5B52E, 0x63C66F, 0xF0574A, 0x6DB3F2),
+        shine = 0x24,
     ),
     TERMINAL(
-        "TERMINAL", 0x1A1712 to 0x12100C, 0x16130F to 0x0D0B08, 0x35332F to 0x201F1C, 0x6B675F,
+        "TERMINAL",
+        0x1A1712 to 0x12100C,
+        0x16130F to 0x0D0B08,
+        0x35332F to 0x201F1C,
+        0x6B675F,
         listOf(0xFFC238, 0xFFF0C4, 0xFFC238, 0xFF7A3C, 0xFFDD8A),
-        corner = 0.03f, font = R.font.b612_mono,
+        corner = 0.03f,
+        font = R.font.b612_mono,
     ),
     RAILWAY(
-        "RAILWAY", 0x173A8C to 0x102C70, 0x14347F to 0x0D2560, 0xF7C82D to 0xE0AC12, 0x8A6A0C,
-        listOf(0xFFFFFF, 0xFFD23F, 0x8BE39A, 0xFF9C8F, 0xA9D3FF), shine = 0x2C,
+        "RAILWAY",
+        0x173A8C to 0x102C70,
+        0x14347F to 0x0D2560,
+        0xF7C82D to 0xE0AC12,
+        0x8A6A0C,
+        listOf(0xFFFFFF, 0xFFD23F, 0x8BE39A, 0xFF9C8F, 0xA9D3FF),
+        shine = 0x2C,
     ),
     AIRPORT(
         "AIRPORT", 0x16222E to 0x0F1922, 0x131E29 to 0x0B131B, 0x5C6770 to 0x3D464D, 0x9AA5AD,
@@ -58,20 +77,33 @@ enum class Style(
         shine = 0x70, corner = 0.1f, font = R.font.arvo, clockFont = R.font.arvo,
     ),
     DAYLIGHT(
-        "DAYLIGHT", 0xFFFFFF to 0xF1F2F3, 0xF8F9F9 to 0xE6E8EA, 0xC9CED2 to 0xAEB4B9, 0x7D858B,
+        "DAYLIGHT",
+        0xFFFFFF to 0xF1F2F3,
+        0xF8F9F9 to 0xE6E8EA,
+        0xC9CED2 to 0xAEB4B9,
+        0x7D858B,
         listOf(0x16181A, 0xC2410C, 0x1B7A3D, 0xC81E1E, 0x1D5FA8),
-        shine = 0x80, corner = 0.1f,
+        shine = 0x80,
+        corner = 0.1f,
     ),
     PHOSPHOR(
-        "PHOSPHOR", 0x0C140E to 0x080E0A, 0x0A110C to 0x060A07, 0x020403 to 0x000000, 0x1D3A26,
+        "PHOSPHOR",
+        0x0C140E to 0x080E0A,
+        0x0A110C to 0x060A07,
+        0x020403 to 0x000000,
+        0x1D3A26,
         listOf(0x4DF08A, 0xC4FFD9, 0x4DF08A, 0xFFB13D, 0x35B96A),
-        corner = 0.03f, font = R.font.b612_mono,
-    );
+        corner = 0.03f,
+        font = R.font.b612_mono,
+    ),
+    ;
 
     fun ink(ink: Ink): Int = OPAQUE or inks[ink.ordinal]
 
     /** The neutral block takes the text colour, so block digits stay readable on light flaps. */
     fun block(block: Block): Int = if (block == Block.WHITE) ink(Ink.WHITE) else block.argb
 
-    private companion object { const val OPAQUE = 0xFF shl 24 }
+    private companion object {
+        const val OPAQUE = 0xFF shl 24
+    }
 }

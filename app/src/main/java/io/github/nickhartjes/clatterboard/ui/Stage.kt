@@ -17,7 +17,10 @@ sealed interface Picture {
 class Stage(context: Context) : FrameLayout(context) {
     private val sound = FlapSound(context, Board.COLS * Board.ROWS, Board.COLS)
     private val board = BoardView(context, sound)
-    private val clock = FlipClockView(context, sound).apply { alpha = 0f; visibility = INVISIBLE }
+    private val clock = FlipClockView(context, sound).apply {
+        alpha = 0f
+        visibility = INVISIBLE
+    }
     private var showsClock = false
 
     init {

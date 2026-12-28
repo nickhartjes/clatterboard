@@ -77,8 +77,13 @@ class Board(val cols: Int = COLS, val rows: Int = ROWS) {
             for (word in Drum.normalize(text).split(' ').filter { it.isNotEmpty() }.flatMap { it.chunked(width) }) {
                 line = when {
                     line.isEmpty() -> word
+
                     line.length + 1 + word.length <= width -> "$line $word"
-                    else -> { lines += line; word }
+
+                    else -> {
+                        lines += line
+                        word
+                    }
                 }
             }
             if (line.isNotEmpty()) lines += line

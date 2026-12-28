@@ -21,8 +21,12 @@ object Backdrop {
         val canvas = Canvas(bitmap)
         val paint = Paint()
         paint.shader = RadialGradient(
-            width / 2f, height * 0.46f, hypot(width.toFloat(), height.toFloat()) / 2,
-            opaque(style.casing.first), opaque(style.casing.second), Shader.TileMode.CLAMP,
+            width / 2f,
+            height * 0.46f,
+            hypot(width.toFloat(), height.toFloat()) / 2,
+            opaque(style.casing.first),
+            opaque(style.casing.second),
+            Shader.TileMode.CLAMP,
         )
         canvas.drawPaint(paint)
         // Faint grain hides the steps a TV panel shows in dark gradients.
@@ -30,7 +34,12 @@ object Backdrop {
         val random = Random(7)
         grain.setPixels(
             IntArray(128 * 128) { (random.nextInt(7) shl 24) or if (random.nextBoolean()) 0xFFFFFF else 0 },
-            0, 128, 0, 0, 128, 128,
+            0,
+            128,
+            0,
+            0,
+            128,
+            128,
         )
         paint.shader = BitmapShader(grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         canvas.drawPaint(paint)
@@ -43,7 +52,15 @@ object Backdrop {
         val size = rect.height()
         paint.color = 0x90000000.toInt()
         paint.maskFilter = BlurMaskFilter(size * 0.05f, BlurMaskFilter.Blur.NORMAL)
-        canvas.drawRoundRect(rect.left, rect.top + size * 0.03f, rect.right, rect.bottom + size * 0.045f, radius, radius, paint)
+        canvas.drawRoundRect(
+            rect.left,
+            rect.top + size * 0.03f,
+            rect.right,
+            rect.bottom + size * 0.045f,
+            radius,
+            radius,
+            paint,
+        )
         paint.maskFilter = null
         paint.color = 0xFF050506.toInt()
         canvas.drawRoundRect(rect.left + 1, rect.top + 1, rect.right - 1, rect.bottom - 1, radius, radius, paint)
