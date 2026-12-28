@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- The app's icon and banner in the Slate style. tools/icons/draw.sh turns this page into the PNGs. -->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Bebas; src: url(../../app/src/main/res/font/bebas_neue.ttf); }
+  html, body { margin: 0; overflow: hidden; }
+  #art { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  .slate { background:
+    radial-gradient(80% 90% at 30% 0%, #6b7686 0%, #6b768600 70%),
+    linear-gradient(160deg, #3b434f, #14181d); }
+  .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+  /* A card is sized by --h; everything in it follows. */
+  .card { position: relative; width: calc(var(--h) * var(--w, .74)); height: var(--h);
+    perspective: calc(var(--h) * 2.2); perspective-origin: 50% 42%; color: #f7f4ec;
+    filter: drop-shadow(0 calc(var(--h) * .02) calc(var(--h) * .02) #0007)
+            drop-shadow(0 calc(var(--h) * .07) calc(var(--h) * .07) #0008); }
+  .card::before { content: ''; position: absolute; inset: 40% 0; background: #0c0e11; }
+  .half { position: absolute; left: 0; right: 0; height: 49.2%; overflow: hidden; }
+  .top { top: 0; border-radius: calc(var(--h) * .095) calc(var(--h) * .095) 0 0;
+    background: linear-gradient(#4a525e, #333a44); box-shadow: inset 0 calc(var(--h) * .008) 0 #ffffff48; }
+  .low { bottom: 0; border-radius: 0 0 calc(var(--h) * .095) calc(var(--h) * .095);
+    background: linear-gradient(#282d35, #1f242b); box-shadow: inset 0 calc(var(--h) * .006) 0 #ffffff16; }
+  .half b { position: absolute; left: 0; right: 0; height: var(--h); line-height: calc(var(--h) * 1.075);
+    text-align: center; font: normal calc(var(--h) * var(--f, .98)) Bebas; line-height: calc(var(--h) * 1.075); }
+  .top b { top: 0; } .low b { bottom: 0; }
+  .leaf { transform-origin: 50% 0; transform: rotateX(var(--tilt, 0deg));
+    background: linear-gradient(#59626f, #3a424d); box-shadow: inset 0 calc(var(--h) * -.012) 0 #ffffff50; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(#000b, #0006); }
+  .pin { position: absolute; top: 44.5%; height: 11%; width: 3.4%; border-radius: 99px; background: linear-gradient(#c3c9d1, #6d747e); }
+</style>
+<div id="art"></div>
+<script>
+  const what = new URLSearchParams(location.search).get('art');
+  const art = document.getElementById('art');
+  // tilt: how far the falling leaf still is from resting on the lower half.
+  const card = (c, {tilt, ink, pins} = {}) => `<div class="card" style="${ink ? `color:${ink}` : ''}">
+    <div class="half top"><b>${c}</b></div>
+    <div class="half low">${tilt ? '<i class="shade"></i>' : `<b>${c}</b>`}</div>
+    ${tilt ? `<div class="half low leaf" style="--tilt:${tilt}deg;top:50.8%;bottom:auto"><b>${c}</b></div>` : ''}
+    ${pins ? '<i class="pin" style="left:-2.6%"></i><i class="pin" style="right:-2.6%"></i>' : ''}</div>`;
+  if (what === 'banner') {
+    art.className = 'slate';
+    const row = (word, top, ink, flip) => `<div class="row" style="--h:128px;--w:.6;--f:.94;gap:7px;top:${top}px">` +
+      [...word].map((c, i) => card(c, {ink, tilt: i === flip ? 46 : 0})).join('') + '</div>';
+    art.innerHTML = row('CLATTER', 46, '', -1) + row('BOARD', 186, '#ffc15a', 3);
+  } else if (what === 'project') {
+    // The middle of the app icon, already cut to a rounded square.
+    art.style.cssText = 'border-radius:22%';
+    art.className = 'slate';
+    art.innerHTML = `<div class="row" style="--h:184px;--w:.84;--f:1.0;top:34px">${card('C', {tilt: 44, pins: true})}</div>`;
+  } else {
+    // An adaptive icon's launcher shape shows the middle two thirds, and never cuts the middle 61%.
+    if (what !== 'front') art.className = 'slate';
+    if (what !== 'back') art.innerHTML =
+      `<div class="row" style="--h:206px;--w:.84;--f:1.0;top:112px">${card('C', {tilt: 44, pins: true})}</div>`;
+  }
+</script>
