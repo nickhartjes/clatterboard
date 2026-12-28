@@ -34,34 +34,80 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
     private val newInk = Array(size) { Ink.WHITE }
     private val inkStep = IntArray(size)
 
+    /** How long the last flap hesitates before it lets go; see [stickOne]. */
+    private val hold = LongArray(size)
+
     /** Motors are never perfectly matched; each module keeps its own slight speed error. */
     private val motor = FloatArray(size) { 0.94f + random.nextFloat() * 0.12f }
 
-    fun show(board: Board, now: Long) {
+    /** Turns to [board]. With [prompt] every module starts at once, as for the stroke of a clock. */
+    fun show(board: Board, now: Long, prompt: Boolean = false) {
         require(board.cols == cols && board.rows == rows)
         for (cell in 0 until size) {
             // Orders reach the modules column by column, with some slack in each clutch.
-            val delay = (cell % cols) * 7_000_000L + random.nextLong(45_000_000L)
+            val delay = if (prompt) 0L else (cell % cols) * 7_000_000L + random.nextLong(45_000_000L)
             retarget(cell, board.faces[cell], board.inks[cell], now, delay)
         }
+    }
+
+    /**
+     * Turns every module at least half a drum, also where nothing changes, in a wave from left to right.
+     * Modules with further to go turn faster, so that the wave also ends from left to right.
+     */
+    fun sweep(board: Board, now: Long) {
+        require(board.cols == cols && board.rows == rows)
+        for (cell in 0 until size) {
+            val step = released(cell, now)
+            val face = faceAt(cell, step)
+            var flaps = Drum.distance(face, board.faces[cell])
+            if (flaps < Drum.SIZE / 2) flaps += Drum.SIZE
+            val delay = (cell % cols) * SWEEP_COLUMN_NS + random.nextLong(70_000_000L)
+            begin(cell, face, inkAt(cell, step), flaps, board.inks[cell], now + delay)
+            period[cell] = (SWEEP_NS + random.nextLong(160_000_000L)) / flaps
+        }
+    }
+
+    /**
+     * Lets one module that has just been given a letter stop a flap short of it for a moment, as happens on
+     * real boards. It gives in when the rest of the board is already still, or nobody would notice.
+     * Never a figure: a wrong time or price is not funny. Returns whether there was a candidate.
+     */
+    fun stickOne(now: Long): Boolean {
+        val cell = (0 until size).filter {
+            start[it] >= now && steps[it] > 1 && faceAt(it, steps[it]) in Drum.faceOf('B')..Drum.faceOf('Z')
+        }.randomOrNull(random) ?: return false
+        hold[cell] = HOLD_NS + (0 until size).maxOf(::motorStops) - motorStops(cell)
+        return true
+    }
+
+    private fun motorStops(cell: Int): Long = start[cell] + steps[cell] * period[cell]
+
+    private fun begin(cell: Int, face: Int, ink: Ink, flaps: Int, next: Ink, at: Long) {
+        from[cell] = face
+        oldInk[cell] = ink
+        newInk[cell] = next
+        inkStep[cell] = 0
+        steps[cell] = flaps
+        start[cell] = at
+        hold[cell] = 0
     }
 
     private fun retarget(cell: Int, face: Int, ink: Ink, now: Long, delay: Long) {
         val goal = Math.floorMod(from[cell] + steps[cell], Drum.SIZE)
         if (goal == face && (newInk[cell] == ink || face == Drum.BLANK || face >= Drum.FIRST_BLOCK)) return
 
-        if (!isMoving(cell, now)) {
-            from[cell] = goal
-            oldInk[cell] = newInk[cell]
-            newInk[cell] = ink
-            inkStep[cell] = 0
-            steps[cell] = Drum.distance(goal, face).let { if (it == 0) Drum.SIZE else it }
-            start[cell] = now + delay
+        val done = released(cell, now)
+        // Also when only the last flap is still falling, bouncing or stuck: the motor has stopped by then.
+        if (done == 0 || now >= start[cell] + done * period[cell]) {
+            val here = faceAt(cell, done)
+            val inkHere = inkAt(cell, done)
+            val flaps = Drum.distance(here, face).let { if (it == 0 && inkHere != ink) Drum.SIZE else it }
+            begin(cell, here, inkHere, flaps, ink, now + delay)
             period[cell] = (speed.periodMs * motor[cell] * 1_000_000).toLong()
             return
         }
         // Already spinning: flaps in the air cannot be taken back, so just move the stopping point.
-        val released = released(cell, now)
+        val released = done
         val inkNow = inkAt(cell, released)
         var needed = Drum.distance(from[cell], face)
         while (needed < released || (needed == released && inkNow != ink)) needed += Drum.SIZE
@@ -69,13 +115,16 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
         newInk[cell] = ink
         inkStep[cell] = released
         steps[cell] = needed
+        hold[cell] = 0
     }
 
     /** Number of flaps let go so far. */
     fun released(cell: Int, now: Long): Int {
         val t = now - start[cell]
         if (t < 0 || steps[cell] == 0) return 0
-        return (t / period[cell] + 1).coerceAtMost(steps[cell].toLong()).toInt()
+        if (t >= (steps[cell] - 1) * period[cell] + hold[cell]) return steps[cell]
+        // The last one is still waiting, however long ago the others went.
+        return (t / period[cell] + 1).coerceAtMost(steps[cell] - 1L).toInt()
     }
 
     /** Number of flaps that have reached the bottom so far. */
@@ -83,7 +132,7 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
 
     fun isMoving(cell: Int, now: Long): Boolean {
         if (steps[cell] == 0) return false
-        return now < start[cell] + (steps[cell] - 1) * period[cell] + FALL_NS + BOUNCE_NS
+        return now < releaseTime(cell, steps[cell] - 1) + FALL_NS + BOUNCE_NS
     }
 
     fun isMoving(now: Long): Boolean = (0 until size).any { isMoving(it, now) }
@@ -97,7 +146,7 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
      * Angle of flap number [flap] (0-based): 0 is upright, PI is flat against the lower half.
      */
     fun angle(cell: Int, flap: Int, now: Long): Float {
-        val t = now - start[cell] - flap * period[cell]
+        val t = now - releaseTime(cell, flap)
         if (t <= 0) return 0f
         if (t < FALL_NS) {
             return fall(t.toFloat() / FALL_NS)
@@ -115,13 +164,19 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
         }
     }
 
-    fun landingTime(cell: Int, flap: Int): Long = start[cell] + flap * period[cell] + FALL_NS
+    private fun releaseTime(cell: Int, flap: Int): Long =
+        start[cell] + flap * period[cell] + if (isLast(cell, flap)) hold[cell] else 0
+
+    fun landingTime(cell: Int, flap: Int): Long = releaseTime(cell, flap) + FALL_NS
 
     fun isLast(cell: Int, flap: Int): Boolean = flap == steps[cell] - 1
 
     companion object {
         const val FALL_NS = 105_000_000L
         const val BOUNCE_NS = 120_000_000L
+        private const val HOLD_NS = 1_700_000_000L
+        private const val SWEEP_COLUMN_NS = 60_000_000L
+        private const val SWEEP_NS = 2_500_000_000L
 
         /** Angle of a falling flap after the fraction [x] (0 to 1) of its fall. */
         fun fall(x: Float): Float {

@@ -8,6 +8,7 @@ import io.github.nickhartjes.clatterboard.data.League
 import io.github.nickhartjes.clatterboard.data.NewsFeed
 import io.github.nickhartjes.clatterboard.data.Place
 import io.github.nickhartjes.clatterboard.data.Station
+import io.github.nickhartjes.clatterboard.home.Plan
 import io.github.nickhartjes.clatterboard.modes.Mode
 import io.github.nickhartjes.clatterboard.ui.Style
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,9 +32,11 @@ data class Settings(
     val rotating: Boolean = true,
     /** Seconds per mode when rotating. */
     val rotateSeconds: Int = 60,
-    val rotation: Set<Mode> = Mode.entries.toSet() - Mode.MESSAGE - Mode.COUNTDOWN,
+    val rotation: Set<Mode> = Mode.entries.toSet() - Mode.MESSAGE - Mode.COUNTDOWN - Mode.HOME,
     val style: Style = Style.SLATE,
     val night: Night = Night.FROM_23,
+    val chime: Chime = Chime.STRIKES,
+    val stickyFlap: Boolean = true,
     val clockColor: Block = Block.WHITE,
     /** Adds a card with seconds to the flip clock. */
     val clockSeconds: Boolean = false,
@@ -41,6 +44,9 @@ data class Settings(
     val countdownTitle: String = "NEW YEAR",
     /** Null counts down to the next New Year. */
     val countdownDate: LocalDate? = null,
+    val plans: List<Plan> = emptyList(),
+    /** The secret in the address for phones. Empty while phones have no access. */
+    val phoneToken: String = "",
     val autoUpdate: Boolean = true,
     val mode: Mode = Mode.CLOCK,
 )
@@ -82,6 +88,8 @@ class SettingsStore private constructor(context: Context) {
                 ?.mapNotNull { n -> Mode.entries.find { it.name == n } }?.toSet() ?: d.rotation,
             style = enum("style", d.style),
             night = enum("night", d.night),
+            chime = enum("chime", d.chime),
+            stickyFlap = prefs.getBoolean("stickyFlap", d.stickyFlap),
             clockColor = enum("clockColor", d.clockColor),
             clockSeconds = prefs.getBoolean("clockSeconds", d.clockSeconds),
             message = prefs.getString("message", null) ?: d.message,
@@ -89,6 +97,8 @@ class SettingsStore private constructor(context: Context) {
             countdownDate = prefs.getString("countdownDate", null)?.let {
                 runCatching { LocalDate.parse(it) }.getOrNull()
             },
+            plans = prefs.getString("plans", null)?.let { runCatching { Plan.listFrom(it) }.getOrNull() } ?: d.plans,
+            phoneToken = prefs.getString("phoneToken", null) ?: d.phoneToken,
             autoUpdate = prefs.getBoolean("autoUpdate", d.autoUpdate),
             mode = enum("mode", d.mode),
         )
@@ -119,11 +129,15 @@ class SettingsStore private constructor(context: Context) {
         putStringSet("rotation", s.rotation.map { it.name }.toSet())
         putString("style", s.style.name)
         putString("night", s.night.name)
+        putString("chime", s.chime.name)
+        putBoolean("stickyFlap", s.stickyFlap)
         putString("clockColor", s.clockColor.name)
         putBoolean("clockSeconds", s.clockSeconds)
         putString("message", s.message)
         putString("countdownTitle", s.countdownTitle)
         putString("countdownDate", s.countdownDate?.toString())
+        putString("plans", Plan.listToJson(s.plans))
+        putString("phoneToken", s.phoneToken)
         putBoolean("autoUpdate", s.autoUpdate)
         putString("mode", s.mode.name)
     }.apply()

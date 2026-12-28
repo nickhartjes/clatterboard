@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nickhartjes.clatterboard.Chime
 import io.github.nickhartjes.clatterboard.Night
 import io.github.nickhartjes.clatterboard.R
 import io.github.nickhartjes.clatterboard.Settings
@@ -72,22 +73,23 @@ import io.github.nickhartjes.clatterboard.data.NewsFeed
 import io.github.nickhartjes.clatterboard.data.Sources
 import io.github.nickhartjes.clatterboard.modes.Conductor
 import io.github.nickhartjes.clatterboard.modes.Mode
+import io.github.nickhartjes.clatterboard.phone.Phone
 import io.github.nickhartjes.clatterboard.update.Updater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import android.provider.Settings as SystemSettings
 
-private val Ivory = Color(0xFFF3EFE4)
-private val Muted = Color(0xFFA9A59B)
-private val Amber = Color(0xFFF5B52E)
-private val Ground = Color(0xFF14171C)
+internal val Ivory = Color(0xFFF3EFE4)
+internal val Muted = Color(0xFFA9A59B)
+internal val Amber = Color(0xFFF5B52E)
+internal val Ground = Color(0xFF14171C)
 private val Barlow = FontFamily(Font(R.font.barlow_semi_condensed))
 
 private val ROTATIONS = listOf(0, 30, 60, 120, 300)
 
 @Composable
-fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conductor, updater: Updater) {
+fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conductor, updater: Updater, phone: Phone) {
     // Keeps the last text while the hint fades out.
     var hint by remember { mutableStateOf("") }
     if (toast != null) hint = toast
@@ -98,7 +100,7 @@ fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conduc
             Modifier.align(Alignment.CenterEnd),
             enter = slideInHorizontally { it } + fadeIn(),
             exit = slideOutHorizontally { it } + fadeOut(),
-        ) { PanelContent(store, conductor, updater) }
+        ) { PanelContent(store, conductor, updater, phone) }
 
         AnimatedVisibility(
             toast != null && !open,
@@ -117,7 +119,12 @@ fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conduc
 }
 
 @Composable
-private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Updater) {
+private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Updater, phone: Phone) {
+    var connecting by remember { mutableStateOf(false) }
+    if (connecting) {
+        PhoneCard(phone, onClose = { connecting = false })
+        return
+    }
     val update by updater.state.collectAsState()
     val s by store.flow.collectAsState()
     val context = LocalContext.current
@@ -128,7 +135,7 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
     // Decided when the panel opens, so that no row moves under the viewer's thumb.
     val updateReady = remember { updater.state.value is Updater.State.Ready }
     val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (initialMode.ordinal - if (updateReady) 0 else 1).coerceAtLeast(0),
+        initialFirstVisibleItemIndex = initialMode.ordinal + if (updateReady) 1 else 0,
     )
 
     LaunchedEffect(Unit) { first.requestFocus() }
@@ -162,6 +169,9 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                     }
                 }
             }
+            item {
+                Item("Connect a phone", value = if (s.phoneToken.isEmpty()) "Off" else "On") { connecting = true }
+            }
             item { Heading("Modes") }
             items(Mode.entries) { mode ->
                 val on = mode in s.rotation
@@ -188,6 +198,10 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                     store.update { it.copy(night = v) }
                 }
             }
+            item {
+                Choice("On the hour", Chime.entries, s.chime, { it.label }) { v -> store.update { it.copy(chime = v) } }
+            }
+            item { Toggle("Sticky flap", s.stickyFlap) { v -> store.update { it.copy(stickyFlap = v) } } }
             item {
                 Choice("Flap sound", Volume.entries, s.volume, { it.label }) { v ->
                     store.update { it.copy(volume = v) }
@@ -401,7 +415,7 @@ private fun Heading(text: String) =
 
 /** One focusable row. Left and right on the remote call [onSide] with -1 or 1. */
 @Composable
-private fun Item(
+internal fun Item(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -445,7 +459,7 @@ private fun Item(
 }
 
 @Composable
-private fun Label(text: String, size: TextUnit, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1) =
+internal fun Label(text: String, size: TextUnit, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1) =
     BasicText(
         text,
         modifier,

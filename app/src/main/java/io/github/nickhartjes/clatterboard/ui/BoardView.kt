@@ -23,6 +23,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
 
 /** Draws the board. Redraws only while something moves. */
 class BoardView(context: Context, private val sound: FlapSound) : View(context) {
@@ -52,6 +53,10 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
     private var marginX = 0
     private var marginY = 0
     private var pending: Board? = null
+    private var nextStickAt = System.nanoTime() + Random.nextLong(STICK_MIN / 3, STICK_MIN)
+
+    /** Very rarely, lets one letter hesitate just before it is right. */
+    var stickyFlap = true
 
     private val src = Rect()
     private val dst = RectF()
@@ -78,8 +83,32 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
             pending = board
             return
         }
-        engine.show(board, System.nanoTime())
+        val now = System.nanoTime()
+        engine.show(board, now)
+        if (stickyFlap && now > nextStickAt &&
+            engine.stickOne(now)
+        ) {
+            nextStickAt = now + Random.nextLong(STICK_MIN, STICK_MAX)
+        }
         postInvalidateOnAnimation()
+    }
+
+    /** The whole board turns over, whatever was on it. */
+    fun sweep(board: Board) {
+        if (atlas == null) {
+            pending = board
+            return
+        }
+        engine.sweep(board, System.nanoTime())
+        postInvalidateOnAnimation()
+    }
+
+    /** Turns to [board] at once and returns when its first flaps land. */
+    fun strike(board: Board): Long {
+        val now = System.nanoTime()
+        engine.show(board, now, prompt = true)
+        postInvalidateOnAnimation()
+        return now + FlapEngine.FALL_NS
     }
 
     fun drift(step: Int) {
@@ -331,6 +360,8 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
 
     companion object {
         private const val PAD = 2
+        private const val STICK_MIN = 60 * 60 * 1_000_000_000L
+        private const val STICK_MAX = 3 * STICK_MIN
         private const val PERSPECTIVE = 0.035f
         private const val HALF_PI = (PI / 2).toFloat()
     }

@@ -85,4 +85,57 @@ class FlapEngineTest {
         assertTrue(engine.angle(0, 0, landing + 25 * ms) < PI - 0.1)
         assertEquals(PI.toFloat(), engine.angle(0, 0, landing + 500 * ms), 0f)
     }
+
+    @Test fun sweepTurnsEveryModuleAndEndsFromLeftToRight() {
+        engine.show(board("HELLO"), 0)
+        val t = 5_000 * ms
+        engine.sweep(board("HELLO"), t)
+        val count = IntArray(engine.size)
+        val end = LongArray(engine.size)
+        engine.forEachLanding(t, t + 10_000 * ms) { cell, time, last ->
+            count[cell]++
+            if (last) end[cell] = time
+        }
+        assertTrue(count.all { it >= Drum.SIZE / 2 })
+        assertTrue((0 until Board.ROWS).all { end[it * Board.COLS] < end[it * Board.COLS + Board.COLS - 1] })
+        assertTrue(end.max() - t < 5_000 * ms) // before the first stroke of the hour
+        assertEquals(Drum.faceOf('H'), shown(t + 10_000 * ms))
+        assertFalse(engine.isMoving(t + 10_000 * ms))
+    }
+
+    @Test fun aStuckFlapStopsOneShortAndThenComesRight() {
+        engine.show(board("Z"), 0)
+        assertTrue(engine.stickOne(0))
+        assertEquals(Drum.faceOf('Y'), shown(2_200 * ms))
+        assertTrue(engine.isMoving(2_200 * ms))
+        assertEquals(Drum.faceOf('Z'), shown(5_000 * ms))
+        assertFalse(engine.isMoving(5_000 * ms))
+        var landings = 0
+        for (t in 0L until 6000 step 16) engine.forEachLanding(t * ms, (t + 16) * ms) { _, _, _ -> landings++ }
+        assertEquals(26, landings)
+    }
+
+    @Test fun aStuckLetterOutlastsTheRestOfTheBoard() {
+        val wide = FlapEngine(2, 1)
+        wide.show(Board(2, 1).apply { text(0, 0, "C9") }, 0)
+        assertTrue(wide.stickOne(0))
+        val rest = (0L until 10_000 step 10).first { wide.released(1, it * ms) >= Drum.faceOf('9') }
+        assertEquals(Drum.faceOf('B'), wide.faceAt(0, wide.released(0, (rest + 1_000) * ms)))
+        assertEquals(Drum.faceOf('C'), wide.faceAt(0, wide.released(0, (rest + 3_000) * ms)))
+    }
+
+    @Test fun figuresNeverStick() {
+        engine.show(board("19:45"), 0)
+        assertFalse(engine.stickOne(0))
+    }
+
+    @Test fun aNewTargetWhileStuckOrBouncingSkipsNothing() {
+        engine.show(board("Z"), 0)
+        engine.stickOne(0)
+        val t = 2_200 * ms
+        engine.show(board("3"), t)
+        assertEquals(Drum.faceOf('Y'), shown(t))
+        assertTrue(engine.released(0, t + 60 * ms) <= 2)
+        assertEquals(Drum.faceOf('3'), shown(t + 5_000 * ms))
+    }
 }

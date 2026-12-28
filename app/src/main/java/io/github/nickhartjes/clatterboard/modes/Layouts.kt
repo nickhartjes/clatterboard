@@ -5,7 +5,6 @@ import io.github.nickhartjes.clatterboard.board.Board
 import io.github.nickhartjes.clatterboard.board.Drum
 import io.github.nickhartjes.clatterboard.board.Ink
 import io.github.nickhartjes.clatterboard.data.Aircraft
-import io.github.nickhartjes.clatterboard.data.Departure
 import io.github.nickhartjes.clatterboard.data.Game
 import io.github.nickhartjes.clatterboard.data.HistoricEvent
 import io.github.nickhartjes.clatterboard.data.Iss
@@ -13,23 +12,29 @@ import io.github.nickhartjes.clatterboard.data.Place
 import io.github.nickhartjes.clatterboard.data.Quote
 import io.github.nickhartjes.clatterboard.data.Weather
 import io.github.nickhartjes.clatterboard.data.distanceKm
+import io.github.nickhartjes.clatterboard.home.Departure
+import io.github.nickhartjes.clatterboard.home.Plan
 import io.github.nickhartjes.clatterboard.ui.FlipTime
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import io.github.nickhartjes.clatterboard.data.Departure as Train
 
 /** Turns data into pictures: one function per mode, no networking and no state. */
 object Layouts {
     private val DAY = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
     private val DATE = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
     private const val LAST = Board.COLS - 1
+    private const val TITLE = 6
     private val BODY = 1 until Board.ROWS
 
     fun time(t: LocalTime, h24: Boolean): String =
@@ -111,7 +116,7 @@ object Layouts {
     }
 
     /** Columns: time 0-4, destination 6-15, line 17-22, track 23-25. */
-    fun departures(station: String, zone: ZoneId, h24: Boolean, now: Instant, all: List<Departure>) = board {
+    fun departures(station: String, zone: ZoneId, h24: Boolean, now: Instant, all: List<Train>) = board {
         header(station, "TRK")
         val next = all.filter { it.time >= now.minusSeconds(30) }.take(rows - 1)
         if (next.isEmpty()) return@board paragraph(BODY, "NO DEPARTURES FOUND")
@@ -127,6 +132,74 @@ object Layouts {
                 right(LAST, row, d.track.take(3))
             }
         }
+    }
+
+    /** The household's own day. Columns: time or weekday 0-4, title from 6, status or place on the right. */
+    fun home(now: LocalDateTime, h24: Boolean, plans: List<Plan>) = board {
+        header("HOME DEPARTURES", time(now.toLocalTime(), h24))
+        val next = plans.mapNotNull { it.next(now) }.sortedBy { it.at }.take(rows - 1)
+        if (next.isEmpty()) {
+            center(3, "NOTHING PLANNED")
+            center(5, "PRESS OK, THEN", Ink.BLUE)
+            center(6, "CONNECT A PHONE", Ink.BLUE)
+            return@board
+        }
+        next.forEachIndexed { i, d ->
+            val row = i + 1
+            val ahead = ChronoUnit.DAYS.between(now.toLocalDate(), d.at.toLocalDate())
+            val status = d.status(now)
+            val left = when {
+                ahead > 0 -> DAY.format(d.at)
+                d.allDay -> "TODAY"
+                else -> time(d.at.toLocalTime(), h24).padStart(5)
+            }
+            text(0, row, left, if (d.delayMin > 0 && !d.cancelled) Ink.RED else Ink.AMBER)
+
+            val title = Drum.normalize(d.plan.title)
+            val note = Drum.normalize(d.plan.note)
+            val (right, ink) = when (status) {
+                Departure.Status.CANCELLED -> "CANCELLED" to Ink.RED
+
+                Departure.Status.DELAYED -> "DELAYED" to Ink.RED
+
+                Departure.Status.BOARDING -> "BOARDING" to Ink.GREEN
+
+                Departure.Status.LAST_CALL -> "LAST CALL" to Ink.GREEN
+
+                Departure.Status.ON_TIME -> when {
+                    ahead > 6 -> "IN $ahead DAYS" to Ink.WHITE
+                    note.isNotEmpty() -> note to Ink.BLUE
+                    ahead > 1 -> "IN $ahead DAYS" to Ink.WHITE
+                    ahead == 1L -> "TOMORROW" to Ink.WHITE
+                    d.allDay -> "" to Ink.WHITE
+                    else -> "ON TIME" to Ink.WHITE
+                }.let { (text, ink) ->
+                    // Without news, a title that needs the room is worth more. After a week the weekday says too little.
+                    (if (ahead > 6 || TITLE + title.length + text.length < cols) text else "") to ink
+                }
+            }
+            text(TITLE, row, title, width = cols - TITLE - if (right.isEmpty()) 0 else right.length + 1)
+            right(LAST, row, right, ink)
+        }
+    }
+
+    /** The hour in large figures, and a row of blocks that light up one by one, a stroke each. */
+    fun hour(now: LocalTime, h24: Boolean, struck: Int?) = board {
+        bigDigits(1, time(now, h24).padStart(5), Block.WHITE)
+        if (struck == null) return@board
+        val strokes = strokes(now)
+        repeat(strokes) {
+            // Neighbours on the drum, so that a stroke is one single flap.
+            block(strokeColumn(it, strokes), 7, if (it < struck) Block.YELLOW else Block.ORANGE)
+        }
+    }
+
+    fun strokes(now: LocalTime): Int = (now.hour + 11) % 12 + 1
+
+    /** The column of stroke [i]. */
+    fun strokeColumn(i: Int, strokes: Int): Int {
+        val gap = if (strokes > 9) 2 else 3
+        return (Board.COLS - (strokes - 1) * gap - 1) / 2 + i * gap
     }
 
     /** Columns: callsign 0-7, type 9-12, altitude 14-19, distance 21-25. */

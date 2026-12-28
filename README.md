@@ -18,16 +18,19 @@ On the TV: enter code [**5659800**](https://aftv.news/5659800) in [Downloader](#
 
 </div>
 
-- **15 modes**: a full-screen flip clock, trains, weather, aircraft overhead, news, scores, prices, clocks and more
+- **16 modes**: a full-screen flip clock, trains, weather, aircraft overhead, news, scores, prices, clocks and more
 - **9 styles**: from soft Slate and near-black Midnight to blue-and-yellow Railway and vintage Ivory
 - **Mechanical motion**: every flap passes every character, falls under gravity and bounces
 - **Recorded sound**: one real flap hit for each flap that lands, not a loop
+- **Home Departures**: dinner, football and bedtime as a station board, planned [from your phone](#from-your-phone)
+- **Strikes the hour**: the whole board roars to the new time, then one heavy flap for every hour
 - **Screensaver**: the same board when the TV is idle
 - **Updates itself**, and needs no accounts or API keys
 
 | | |
 | --- | --- |
 | ![Departures, Slate style](docs/departures.png) | ![Flip clock, Ivory style](docs/flip-ivory.png) |
+| ![Home Departures](docs/home.png) | ![Striking six o'clock](docs/hour.png) |
 | ![Clock, Charcoal style](docs/clock.png) | ![Weather, Daylight style](docs/weather.png) |
 | ![Space station, Terminal style](docs/space.png) | ![Crypto, Ivory style](docs/crypto.png) |
 | ![Flap art, Midnight style](docs/art.png) | ![The board while flipping](docs/flipping.png) |
@@ -91,6 +94,33 @@ In the panel, OK shows a mode and stays on it; left and right put it in or out o
 a setting. **Rotate modes**, at the top, or play/pause moves on by itself again.
 The first city is guessed from the TV's time zone.
 
+## From your phone
+
+<img src="docs/phone.png" width="260" align="right" alt="The phone page: a message with a preview, and the plans">
+
+Choose **OK > Connect a phone** and scan the code with a phone on the same Wi-Fi. No app and no account. On the
+page you can:
+
+- send a message to the board, for 1 minute, 10 minutes or an hour;
+- plan **Home Departures**: once or weekly, with or without a time, and a place such as "Kitchen";
+- announce a delay or cancel one, so the board tells everyone.
+
+Phones have no access until you open that card for the first time. After that, anyone on your network who has
+the code can use the page, but only while the board is on screen. **Turn off phone access** on the same card makes the code useless; the next one is
+different. Plans stay on the TV and are not sent anywhere else. The connection is plain HTTP, so use it only
+on a network you trust.
+
+<br clear="right">
+
+## On the hour
+
+The board turns over completely, from left to right, to the new time. Then it strikes: one heavy flap per hour,
+each turning an orange block yellow. It is silent while the night dimming is on, and follows the sound
+setting. Under **OK > Board > On the hour** you can choose only the roar, or nothing.
+
+Once in an hour or more a letter stops one flap short, hesitates and corrects itself. That is not a fault, but
+**OK > Board > Sticky flap** cures it.
+
 ## Modes
 
 | Mode | Shows | Source | Refresh |
@@ -99,6 +129,7 @@ The first city is guessed from the TV's time zone.
 | Flip clock | A few huge cards; seconds optional | TV clock | 1 min or 1 s |
 | Weather | Now and the next 4 days | Open-Meteo | 10 min |
 | Departures | Trains or all transport from a station; red time = delayed | Transitous | 30 s |
+| Home Departures | Your own plans, with delays and last calls | [your phone](#from-your-phone) | 1 min |
 | Flights | Nearest aircraft in the air | adsb.lol | 15 s |
 | News | Headlines from BBC, NOS, The Guardian or Hacker News | RSS | 5 min |
 | Sport | Scores and fixtures for 8 leagues | ESPN (unofficial) | 30 s |
@@ -158,6 +189,7 @@ fork, point `LATEST` in `update/Updater.kt` to your own repository.
 - `ui/BoardView.kt`: draws the board, only while something moves.
 - `ui/FlipClockView.kt`: the flip clock, with each card turned in true perspective.
 - `data/Sources.kt`: feeds and parsers. `modes/Layouts.kt`: one pure function per mode.
+- `phone/`: the page for phones and the small web server behind it. `home/Plan.kt`: when a plan departs.
 - `update/Updater.kt`: finds, downloads and installs new releases.
 - To add a mode: an entry in `modes/Mode.kt`, a layout, and a branch in `Conductor.build`.
 - To add a style: one entry in `ui/Style.kt`.
@@ -168,6 +200,7 @@ fork, point `LATEST` in `update/Updater.kt` to your own repository.
   [mab-bigboard-mono-lowcut](https://freesound.org/s/23025/) by mab,
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), filtered, denoised and split into hits.
   It is the Solari board of Philadelphia's 30th Street Station, recorded in 2006.
+- QR codes: [ZXing](https://github.com/zxing/zxing), Apache License 2.0.
 - Typefaces: [Barlow](https://github.com/jpt/barlow), [Bebas Neue](https://github.com/dharmatype/Bebas-Neue), [B612](https://github.com/polarsys/b612) and
   [Arvo](https://fonts.google.com/specimen/Arvo), SIL Open Font License.
 - Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0); aircraft data by

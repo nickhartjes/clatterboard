@@ -3,6 +3,7 @@ package io.github.nickhartjes.clatterboard
 import android.service.dreams.DreamService
 import io.github.nickhartjes.clatterboard.audio.Volume
 import io.github.nickhartjes.clatterboard.modes.Conductor
+import io.github.nickhartjes.clatterboard.phone.Phone
 import io.github.nickhartjes.clatterboard.ui.Stage
 import io.github.nickhartjes.clatterboard.update.Updater
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +31,8 @@ class FlapDreamService : DreamService() {
         val store = SettingsStore.get(this)
         val updater = Updater.get(this)
         updater.shown()
-        val conductor = Conductor(store, stage::show)
+        val phone = Phone.get(this)
+        val conductor = Conductor(store, phone.note, stage::show)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).apply {
             launch {
                 store.flow.collect {
@@ -39,6 +41,7 @@ class FlapDreamService : DreamService() {
             }
             launch { conductor.run() }
             launch { stage.protect(store.flow) }
+            launch { phone.serve() }
             launch { updater.keepCurrent(store.flow.map { it.autoUpdate }) }
         }
     }

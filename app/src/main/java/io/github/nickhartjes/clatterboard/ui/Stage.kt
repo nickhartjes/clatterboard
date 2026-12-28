@@ -19,6 +19,12 @@ import java.time.LocalTime
 sealed interface Picture {
     data class Text(val board: Board) : Picture
     data class Clock(val time: FlipTime) : Picture
+
+    /** Turns the whole board over on the way to [board]. */
+    data class Sweep(val board: Board) : Picture
+
+    /** One stroke of the hour, from [pan] 0 (left) to 1 (right); without a [board] the flip clock stays up. */
+    data class Stroke(val board: Board?, val pan: Float) : Picture
 }
 
 /** Holds both displays, their shared sound, and fades from one to the other. */
@@ -45,7 +51,7 @@ class Stage(context: Context) : FrameLayout(context) {
     }
 
     fun show(picture: Picture) {
-        val wantsClock = picture is Picture.Clock
+        val wantsClock = if (picture is Picture.Stroke) showsClock else picture is Picture.Clock
         if (wantsClock != showsClock) {
             showsClock = wantsClock
             if (wantsClock) {
@@ -58,6 +64,8 @@ class Stage(context: Context) : FrameLayout(context) {
         when (picture) {
             is Picture.Text -> board.show(picture.board)
             is Picture.Clock -> clock.show(picture.time)
+            is Picture.Sweep -> board.sweep(picture.board)
+            is Picture.Stroke -> sound.toll(picture.pan, picture.board?.let(board::strike) ?: System.nanoTime())
         }
     }
 
@@ -65,6 +73,7 @@ class Stage(context: Context) : FrameLayout(context) {
         sound.volume = volume
         board.speed = s.speed
         board.style = s.style
+        board.stickyFlap = s.stickyFlap
         clock.style = s.style
     }
 

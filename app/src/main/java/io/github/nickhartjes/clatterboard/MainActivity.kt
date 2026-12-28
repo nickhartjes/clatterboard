@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nickhartjes.clatterboard.modes.Conductor
 import io.github.nickhartjes.clatterboard.modes.Mode
+import io.github.nickhartjes.clatterboard.phone.Phone
 import io.github.nickhartjes.clatterboard.ui.Panel
 import io.github.nickhartjes.clatterboard.ui.Stage
 import io.github.nickhartjes.clatterboard.update.Updater
@@ -45,12 +46,13 @@ class MainActivity : ComponentActivity() {
 
         store = SettingsStore.get(this)
         stage = Stage(this)
-        conductor = Conductor(store, stage::show)
+        val phone = Phone.get(this)
+        conductor = Conductor(store, phone.note, stage::show)
         updater = Updater.get(this)
         val overlay = ComposeView(this).apply {
             setContent {
                 BackHandler(enabled = panelOpen) { panelOpen = false }
-                Panel(panelOpen, toast, store, conductor, updater)
+                Panel(panelOpen, toast, store, conductor, updater, phone)
             }
         }
         setContentView(
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { conductor.run() }
                 launch { stage.protect(store.flow) }
+                launch { phone.serve() }
                 launch { updater.keepCurrent(store.flow.map { it.autoUpdate }) }
                 launch {
                     updater.state.collect {

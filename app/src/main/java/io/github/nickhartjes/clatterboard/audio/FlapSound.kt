@@ -65,6 +65,14 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
     /** One heavy card dropping, at [pan] from 0 (left) to 1 (right). */
     fun strike(pan: Float, timeNs: Long) = enqueue(HEAVY + (pan * (cols - 1)).toInt(), timeNs)
 
+    /** The stroke of the hour: heavy cards together, the lowest one from the middle. */
+    fun toll(pan: Float, timeNs: Long) {
+        val col = (pan * (cols - 1)).toInt()
+        enqueue(DEEP + HEAVY + col, timeNs)
+        enqueue(DEEP + HEAVY + cols / 2, timeNs + 4_000_000)
+        enqueue(HEAVY + col, timeNs + 11_000_000)
+    }
+
     fun start() {
         synchronized(lock) {
             if (running) return
@@ -171,10 +179,13 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
                     if (voices == VOICES) continue
                     val heavy = module[i] >= HEAVY
                     val last = !heavy && module[i] >= modules
-                    val m = if (heavy) module[i] - HEAVY else module[i] % modules
+                    val deep = module[i] >= DEEP
+                    val m = if (heavy) module[i] % HEAVY else module[i] % modules
                     val hit = Random.nextInt(hitCount)
                     val pan = 0.12f + 0.76f * (m % cols) / (cols - 1f)
-                    val gain = (0.55f + Random.nextFloat() * 0.45f) * if (heavy) {
+                    val gain = (0.55f + Random.nextFloat() * 0.45f) * if (deep) {
+                        3.4f
+                    } else if (heavy) {
                         1.9f
                     } else if (last) {
                         1.35f
@@ -185,7 +196,9 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
                     vEnd[voices] = (hit + 1) * HIT_LENGTH - 1
                     vRate[voices] =
                         moduleRate[m] * (0.97f + Random.nextFloat() * 0.06f) *
-                        if (heavy) {
+                        if (deep) {
+                            0.34f
+                        } else if (heavy) {
                             0.55f
                         } else if (last) {
                             0.88f
@@ -254,6 +267,7 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
         const val HIT_LENGTH = 2880 // matches tools/cut_flaps.py
         const val BLOCK = 480
         const val HEAVY = 1 shl 20 // marks a strike in the queue
+        const val DEEP = 1 shl 21 // and a slower, heavier one
         const val VOICES = 160
         const val QUEUE = 2048
         const val LOOKAHEAD = 960 // absorbs the jitter of display frames

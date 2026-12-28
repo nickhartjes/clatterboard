@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -121,5 +122,22 @@ class LayoutsTest {
         assertTrue("THE DAY IS HERE" in at("2027-01-01T00:00:00+01:00[Europe/Amsterdam]"))
         assertTrue("THE DAY IS HERE" in at("2027-01-01T23:59:00+01:00[Europe/Amsterdam]"))
         assertTrue("DAYS" in at("2027-01-02T00:00:00+01:00[Europe/Amsterdam]"))
+    }
+
+    @Test fun theHourHasAStrokeForEachBlock() {
+        assertEquals(
+            listOf(12, 1, 12, 6),
+            listOf("00:00", "01:00", "12:00", "18:00").map { Layouts.strokes(LocalTime.parse(it)) },
+        )
+        for (h in 0..23) {
+            val t = LocalTime.of(h, 0)
+            val n = Layouts.strokes(t)
+            fun blocks(struck: Int, block: Block) =
+                Layouts.hour(t, true, struck).faces.drop(7 * Board.COLS).count { it == block.face }
+            assertEquals(n, blocks(0, Block.ORANGE))
+            assertEquals(1, blocks(1, Block.YELLOW))
+            assertEquals(n, blocks(n, Block.YELLOW))
+        }
+        assertEquals(1, Drum.distance(Block.ORANGE.face, Block.YELLOW.face))
     }
 }

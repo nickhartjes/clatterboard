@@ -6,6 +6,7 @@ enum class Mode(val label: String, val about: String, val tickMs: Long) {
     FLIP_CLOCK("FLIP CLOCK", "Full screen, a few huge cards", 60_000),
     WEATHER("WEATHER", "Current weather and forecast", 60_000),
     DEPARTURES("DEPARTURES", "Live trains from your station", 15_000),
+    HOME("HOME DEPARTURES", "Your own plans, sent from a phone", 60_000),
     FLIGHTS("FLIGHTS", "Aircraft overhead right now", 15_000),
     NEWS("NEWS", "Latest headlines", 14_000),
     SPORT("SPORT", "Live scores and fixtures", 15_000),

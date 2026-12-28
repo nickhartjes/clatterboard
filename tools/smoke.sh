@@ -42,7 +42,7 @@ sleep 4
 pid=$(tv shell pidof "$app" || true)
 [ -n "$pid" ] || fail "the app stopped at start"
 
-for _ in {1..15}; do
+for _ in {1..16}; do
     key DPAD_RIGHT
     sleep 1.5
 done

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12161b">
+<title>Clatterboard</title>
+<style>
+  @font-face { font-family: Bebas; src: url(font); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #12161b; color: #f4f2ec; font: 17px/1.45 system-ui, sans-serif; color-scheme: dark; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px calc(32px + env(safe-area-inset-bottom)); }
+  h1, h2 { font-family: Bebas, sans-serif; font-weight: 400; letter-spacing: .04em; margin: 0; }
+  h1 { font-size: 34px; }
+  h2 { font-size: 26px; color: #f0b95a; margin: 36px 0 12px; }
+  .board { display: grid; grid-template-columns: repeat(26, 1fr); gap: 3px 1.5px; padding: 10px; border-radius: 12px; background: #0b0e12; }
+  .board i { aspect-ratio: 1 / 1.6; border-radius: 2px; background: linear-gradient(#333943 49%, #07090b 49% 52%, #272b32 52%);
+    font: normal min(4.4vw, 24px)/1 Bebas, sans-serif; display: grid; place-items: center; overflow: hidden; }
+  label, .label { display: block; font-size: 15px; color: #b3b8c0; margin: 14px 0 6px; }
+  input, textarea { width: 100%; min-height: 48px; padding: 11px 13px; border-radius: 10px; border: 1px solid #434b57; background: #1c2128; color: inherit; font: inherit; }
+  textarea { resize: vertical; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pair > * { min-width: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { min-height: 44px; padding: 8px 14px; border: 1px solid #434b57; border-radius: 10px; background: #262c35; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
+  button.main { background: #f0b95a; border-color: #f0b95a; color: #1a1408; font-weight: 600; }
+  button[aria-pressed=true] { background: #f4f2ec; border-color: #f4f2ec; color: #12161b; }
+  button:disabled { opacity: .5; }
+  :focus-visible { outline: 3px solid #7fb9ee; outline-offset: 2px; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .days button { padding: 0; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 14px 0; border-top: 1px solid #2a313b; }
+  li:first-child { border-top: 0; padding-top: 0; }
+  .plan { display: flex; justify-content: space-between; gap: 12px; }
+  .plan b { font: 24px/1.1 Bebas, sans-serif; letter-spacing: .03em; overflow-wrap: anywhere; }
+  .when { color: #b3b8c0; font-size: 15px; }
+  .DELAYED, .CANCELLED { color: #f0918b; }
+  .BOARDING, .LAST_CALL { color: #74cc8b; }
+  .state { white-space: nowrap; font-size: 15px; }
+  #say { position: sticky; bottom: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: #f4f2ec; color: #12161b; }
+  #say:empty { display: none; }
+  .quiet { color: #b3b8c0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clatterboard</h1>
+
+  <h2>Message</h2>
+  <div class="board" id="preview" aria-hidden="true"></div>
+  <label for="text">Text</label>
+  <textarea id="text" rows="2" maxlength="180" placeholder="Dinner is ready"></textarea>
+  <div class="label" id="howlong">Keep it on the board for</div>
+  <div class="row" role="group" aria-labelledby="howlong" id="minutes" style="margin-top:0">
+    <button data-v="1">1 minute</button><button data-v="10">10 minutes</button><button data-v="60">1 hour</button>
+  </div>
+  <div class="row"><button class="main" id="send">Send to the board</button><button id="clear" hidden>Take it off</button></div>
+
+  <h2>Home departures</h2>
+  <ul id="plans"></ul>
+
+  <form id="form">
+    <h2 id="formtitle">Add a plan</h2>
+    <label for="title">What</label>
+    <input id="title" maxlength="20" autocomplete="off" placeholder="Dinner" required>
+    <label for="note">Where or who (optional)</label>
+    <input id="note" maxlength="10" autocomplete="off" placeholder="Kitchen">
+    <div class="pair">
+      <div><label for="date">Date</label><input id="date" type="date"></div>
+      <div><label for="time">Time (optional)</label><input id="time" type="time"></div>
+    </div>
+    <div class="label" id="weekly">Or every week on</div>
+    <div class="days" role="group" aria-labelledby="weekly" id="days"></div>
+    <div class="row"><button class="main" id="save">Put it on the board</button><button type="button" id="stop" hidden>Stop editing</button></div>
+  </form>
+  <div id="say" role="status"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const COLS = 26, ROWS = 8;
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const STATUS = {ON_TIME: 'On time', DELAYED: 'Delayed', BOARDING: 'Boarding', LAST_CALL: 'Last call', CANCELLED: 'Cancelled'};
+let minutes = 10, editing = null, chosen = new Set(), today = '', busy = false, timer;
+
+function say(text) {
+  $('say').textContent = text;
+  clearTimeout(timer);
+  timer = setTimeout(() => $('say').textContent = '', 6000);
+}
+
+async function ask(path, body) {
+  let answer;
+  try {
+    answer = await fetch(path, body ? {method: 'POST', body: JSON.stringify(body)} : {});
+  } catch (e) {
+    throw new Error('The TV does not answer. Is Clatterboard on screen, and is this phone on the same Wi-Fi?');
+  }
+  if (answer.status === 404) throw new Error('This address no longer works. Scan the code on the TV again.');
+  const data = await answer.json();
+  if (!answer.ok) throw new Error(data.error);
+  return data;
+}
+
+async function act(path, body, done) {
+  if (busy) return false;
+  busy = true;
+  try {
+    show(await ask(path, body));
+    if (done) say(done);
+    return true;
+  } catch (e) {
+    say(e.message);
+    return false;
+  } finally {
+    busy = false;
+  }
+}
+
+function button(text, label, onclick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  if (label) b.setAttribute('aria-label', label);
+  b.onclick = onclick;
+  return b;
+}
+
+function el(tag, name, text) {
+  const e = document.createElement(tag);
+  if (name) e.className = name;
+  if (text) e.textContent = text;
+  return e;
+}
+
+function show(state) {
+  today = state.today;
+  if (!$('date').value && !chosen.size && !editing) $('date').value = today;
+  $('clear').hidden = !state.note;
+  $('plans').replaceChildren(...state.plans.map(p => {
+    const li = el('li'), top = el('div', 'plan'), left = el('div'), n = p.next, off = n.status === 'CANCELLED';
+    left.append(el('b', '', p.title));
+    const often = p.days ? (p.days.length === 7 ? 'every day' : 'every ' + p.days.map(d => DAYS[d - 1]).join(', ')) : '';
+    left.append(el('div', 'when', [n.day + (n.time ? ' ' + n.time : ''), often, p.note].filter(Boolean).join(' · ')));
+    top.append(left, el('div', 'state ' + n.status, n.delay && !off ? STATUS[n.status] + ', ' + n.delay + ' min late' : STATUS[n.status]));
+    const row = el('div', 'row');
+    if (!off && n.time) {
+      row.append(button('+10 min', 'Delay ' + p.title + ' by 10 minutes', () => act('delay', {id: p.id, minutes: 10})));
+      if (n.delay) row.append(button('On time', p.title + ' is on time again', () => act('delay', {id: p.id, minutes: -n.delay})));
+    }
+    row.append(
+      button(off ? 'Not cancelled' : 'Cancel', (off ? 'Restore ' : 'Cancel ') + p.title, () => act('cancel', {id: p.id})),
+      button('Edit', 'Edit ' + p.title, () => edit(p)),
+      button('Delete', 'Delete ' + p.title, () => act('delete', {id: p.id}, p.title + ' is gone.')));
+    li.append(top, row);
+    return li;
+  }));
+  if (!state.plans.length) $('plans').append(el('li', 'quiet', 'Nothing planned yet. Add dinner, football or bedtime below.'));
+}
+
+function edit(p) {
+  editing = p ? p.id : null;
+  $('title').value = p ? p.title : '';
+  $('note').value = p ? p.note || '' : '';
+  $('time').value = p ? p.time || '' : '';
+  $('date').value = p ? p.date || '' : today;
+  chosen = new Set(p && p.days || []);
+  $('formtitle').textContent = p ? 'Edit ' + p.title : 'Add a plan';
+  $('save').textContent = p ? 'Save' : 'Put it on the board';
+  $('stop').hidden = !p;
+  days();
+  if (p) { $('form').scrollIntoView({behavior: 'smooth'}); $('title').focus({preventScroll: true}); }
+}
+
+function days() {
+  $('days').replaceChildren(...DAYS.map((d, i) => {
+    const b = button(d, LONG[i], () => {
+      chosen.has(i + 1) ? chosen.delete(i + 1) : chosen.add(i + 1);
+      $('date').value = chosen.size ? '' : today;
+      days();
+      $('days').children[i].focus();
+    });
+    b.setAttribute('aria-pressed', chosen.has(i + 1));
+    return b;
+  }));
+}
+$('date').oninput = () => { if ($('date').value) { chosen.clear(); days(); } };
+$('stop').onclick = () => edit(null);
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const plan = {title: $('title').value, note: $('note').value, time: $('time').value, date: $('date').value};
+  if (editing) plan.id = editing;
+  if (chosen.size) plan.days = [...chosen];
+  if (await act('plan', plan, 'It is on the board.')) edit(null);
+};
+
+function choose(b) {
+  minutes = +b.dataset.v;
+  for (const x of $('minutes').children) x.setAttribute('aria-pressed', x === b);
+}
+for (const b of $('minutes').children) b.onclick = () => choose(b);
+choose($('minutes').children[1]);
+$('send').onclick = async () => {
+  if (await act('note', {text: $('text').value, minutes}, 'Listen: there it goes.')) $('text').value = '', preview();
+};
+$('clear').onclick = () => act('clear', {}, 'The board carries on.');
+
+function preview() {
+  const text = ($('text').value || $('text').placeholder).normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+  let lines = [''];
+  for (let word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines[lines.length - 1];
+    if (!last) lines[lines.length - 1] = word;
+    else if (last.length + 1 + word.length <= COLS) lines[lines.length - 1] = last + ' ' + word;
+    else lines.push(word);
+    while (lines[lines.length - 1].length > COLS) {
+      const long = lines.pop();
+      lines.push(long.slice(0, COLS), long.slice(COLS));
+    }
+  }
+  lines = lines.slice(0, ROWS);
+  const cells = Array(COLS * ROWS).fill(''), top = (ROWS - lines.length) >> 1;
+  lines.forEach((l, y) => [...l].forEach((c, x) => cells[(top + y) * COLS + ((COLS - l.length) >> 1) + x] = c));
+  $('preview').replaceChildren(...cells.map(c => el('i', '', c)));
+}
+$('text').oninput = preview;
+
+const refresh = () => { if (!busy && !document.hidden) ask('state').then(show, e => say(e.message)); };
+document.addEventListener('visibilitychange', refresh);
+setInterval(refresh, 20000);
+preview();
+days();
+refresh();
+</script>
+</body>
+</html>

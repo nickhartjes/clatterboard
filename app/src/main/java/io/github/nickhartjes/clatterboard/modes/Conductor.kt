@@ -1,5 +1,6 @@
 package io.github.nickhartjes.clatterboard.modes
 
+import io.github.nickhartjes.clatterboard.Chime
 import io.github.nickhartjes.clatterboard.Night
 import io.github.nickhartjes.clatterboard.Settings
 import io.github.nickhartjes.clatterboard.SettingsStore
@@ -10,21 +11,33 @@ import io.github.nickhartjes.clatterboard.board.Ink
 import io.github.nickhartjes.clatterboard.data.Place
 import io.github.nickhartjes.clatterboard.data.Sources
 import io.github.nickhartjes.clatterboard.data.Station
+import io.github.nickhartjes.clatterboard.phone.Note
 import io.github.nickhartjes.clatterboard.ui.Picture
 import io.github.nickhartjes.clatterboard.ui.Style
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 /** Decides what is on the board: runs the current mode, pages through it and rotates to the next. */
-class Conductor(private val store: SettingsStore, private val show: (Picture) -> Unit) {
+class Conductor(
+    private val store: SettingsStore,
+    /** A message sent from a phone, which goes before everything else until its time is up. */
+    private val note: MutableStateFlow<Note?>,
+    private val show: (Picture) -> Unit,
+) {
     private val sources = Sources()
     private val page = IntArray(Mode.entries.size)
 
@@ -34,30 +47,113 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
     /** Bumped on manual navigation, which restarts the current mode's time on the board. */
     private val nudge = MutableStateFlow(0)
 
-    suspend fun run() {
-        combine(store.flow, nudge) { s, n ->
+    /** The hour being struck. */
+    private val hour = MutableStateFlow<ZonedDateTime?>(null)
+
+    suspend fun run() = coroutineScope {
+        launch { watchTheHour() }
+        combine(store.flow, nudge, hour, note) { s, n, hour, note ->
+            // These run to their end, whatever is changed in the settings meanwhile.
+            if (hour != null) return@combine Turn(n, hour = hour)
+            if (note != null) return@combine Turn(n, note = note)
             // Sound, speed, style and updates do not change what is shown, so they must not restart the mode.
-            s.copy(
-                volume = Volume.OFF,
-                speed = FlapSpeed.STATION,
-                screensaverSound = false,
-                style = Style.SLATE,
-                night = Night.OFF,
-                autoUpdate = true,
-            ) to
-                n
-        }.distinctUntilChanged().collectLatest { (s, _) -> play(s) }
+            Turn(
+                n,
+                s.copy(
+                    volume = Volume.OFF,
+                    speed = FlapSpeed.STATION,
+                    screensaverSound = false,
+                    style = Style.SLATE,
+                    night = Night.OFF,
+                    autoUpdate = true,
+                    chime = Chime.OFF,
+                    stickyFlap = true,
+                    phoneToken = "",
+                ),
+            )
+        }.distinctUntilChanged().collectLatest {
+            when {
+                it.hour != null -> {
+                    strike(it.hour)
+                    hour.value = null
+                }
+
+                it.note != null -> {
+                    show(Picture.Text(Layouts.message(it.note.text)))
+                    delay(it.note.until - System.currentTimeMillis())
+                    note.compareAndSet(it.note, null)
+                }
+
+                it.settings != null -> play(it.settings)
+            }
+        }
+    }
+
+    /** What the board is busy with: exactly one of these. */
+    private data class Turn(
+        val nudge: Int,
+        val settings: Settings? = null,
+        val hour: ZonedDateTime? = null,
+        val note: Note? = null,
+    )
+
+    private suspend fun watchTheHour() {
+        while (true) {
+            val next = ZonedDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1)
+            // In short waits, so that it follows when the clock is set.
+            while (true) {
+                val left = Duration.between(ZonedDateTime.now(), next).toMillis()
+                if (left <= 0 || left > HOUR_MS) break
+                delay(left.coerceAtMost(30_000))
+            }
+            val now = ZonedDateTime.now()
+            val s = store.value
+            val late = Duration.between(next, now).toMillis()
+            if (late !in 0..5_000 || s.chime == Chime.OFF || s.night.covers(now.toLocalTime())) continue
+            // The flip clock keeps running and turns by itself; it only gets the strokes.
+            if (s.mode != Mode.FLIP_CLOCK || note.value != null) {
+                hour.value = now
+            } else if (s.chime == Chime.STRIKES) {
+                delay(1_500)
+                strokes(now.toLocalTime()) { null }
+            }
+        }
+    }
+
+    private suspend fun strike(now: ZonedDateTime) {
+        val s = store.value
+        val time = now.toLocalTime()
+        val strikes = s.chime == Chime.STRIKES
+        show(Picture.Sweep(Layouts.hour(time, s.hour24, if (strikes) 0 else null)))
+        delay(5_400)
+        if (strikes) strokes(time) { Layouts.hour(time, s.hour24, it) }
+        delay(1_500)
+    }
+
+    private suspend fun strokes(time: LocalTime, board: (Int) -> Board?) {
+        val n = Layouts.strokes(time)
+        repeat(n) {
+            show(Picture.Stroke(board(it + 1), Layouts.strokeColumn(it, n) / (Board.COLS - 1f)))
+            delay(1_150)
+        }
+    }
+
+    /** Whoever has the remote decides: this ends a message or the striking of the hour. */
+    private fun interrupt() {
+        hour.value = null
+        note.value = null
+        nudge.value++
     }
 
     fun select(mode: Mode) {
         store.update { it.copy(mode = mode) }
-        nudge.value++
+        interrupt()
     }
 
     /** Shows [mode] and leaves it there. */
     fun stayOn(mode: Mode) {
         store.update { it.copy(mode = mode, rotating = false) }
-        nudge.value++
+        interrupt()
     }
 
     fun step(direction: Int) = select(neighbour(store.value.mode, direction, Mode.entries.toSet()))
@@ -103,7 +199,13 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
             if (retry > 0) wait = retry
             restsUntil[m.ordinal] = if (retry > 0) now + REST_MS else 0
 
-            val next = if (s.rotating) next(m, s.rotation) { restsUntil[it.ordinal] > now } else m
+            val next = if (s.rotating) {
+                next(m, s.rotation) {
+                    restsUntil[it.ordinal] > now || (it == Mode.HOME && !hasPlans(s))
+                }
+            } else {
+                m
+            }
             if (next != m) {
                 val left = if (retry > 0) ERROR_MS else started + s.rotateSeconds * 1000L - now
                 if (left <= wait) {
@@ -133,6 +235,8 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
                 val list = sources.departures.get(it to s.trainsOnly)
                 listOf(Layouts.departures(it.name, Layouts.zoneOf(it.zone), s.hour24, Instant.now(), list))
             }
+
+            Mode.HOME -> listOf(Layouts.home(now.toLocalDateTime(), s.hour24, s.plans))
 
             Mode.FLIGHTS -> place(s).let { listOf(Layouts.flights(it, s.metric, sources.aircraft.get(it))) }
 
@@ -170,6 +274,8 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
         }
     }
 
+    private fun hasPlans(s: Settings) = LocalDateTime.now().let { now -> s.plans.any { it.next(now) != null } }
+
     /** Without a chosen city, the TV's own time zone gives a sensible first guess. */
     private suspend fun place(s: Settings): Place = s.place ?: run {
         val guess = ZoneId.systemDefault().id.substringAfterLast('/').replace('_', ' ')
@@ -204,6 +310,7 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
     }
 
     companion object {
+        private const val HOUR_MS = 60 * 60_000L
         private const val RETRY_MS = 10_000L
         private const val NO_STATION_RETRY_MS = 10 * 60_000L
 
