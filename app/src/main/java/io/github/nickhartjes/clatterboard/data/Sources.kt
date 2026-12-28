@@ -145,9 +145,11 @@ class Sources {
         Http.text("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${Http.enc(query)}"),
     )
 
-    suspend fun findStation(query: String): Station? = Parse.station(
+    /** With [near], only stations of that city count, however well another name matches. */
+    suspend fun findStation(query: String, near: Place? = null): Station? = Parse.station(
         Http.text("https://api.transitous.org/api/v1/geocode?type=STOP&text=${Http.enc(query)}"),
         query,
+        near,
     )
 
     companion object {
@@ -287,8 +289,10 @@ object Parse {
     }
 
     /** The busiest stop with trains that matches the query, so a city name finds its main station. */
-    fun station(json: String, query: String): Station? {
-        val stops = JSONArray(json).objects().filter { it.optString("type") == "STOP" }.toList()
+    fun station(json: String, query: String, near: Place? = null): Station? {
+        val stops = JSONArray(json).objects().filter { it.optString("type") == "STOP" }.filter {
+            near == null || distanceKm(near.lat, near.lon, it.optDouble("lat"), it.optDouble("lon")) < CITY_KM
+        }.toList()
         val rail = Sources.RAIL.split(',')
         val withTrains = stops.filter { s ->
             val modes = s.optJSONArray("modes")
@@ -304,6 +308,9 @@ object Parse {
             best.optString("tz").ifEmpty { ZoneId.systemDefault().id },
         )
     }
+
+    /** How far from its centre a station can still belong to a city. */
+    private const val CITY_KM = 40
 
     private fun JSONArray.objects(): Sequence<JSONObject> = (0 until length()).asSequence().map(::getJSONObject)
 }

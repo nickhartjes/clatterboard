@@ -70,9 +70,9 @@ adb shell settings put secure screensaver_components io.github.nickhartjes.clatt
 
 ### Updates
 
-The app looks for a new version when it starts and every 6 hours, and downloads it in the background.
-Installing closes the board, so it waits until you leave the app or turn the TV off. You can also
-install it at once under **OK > Updates**.
+The app and the screensaver look for a new version when they start and every 6 hours, and download it
+in the background. Installing closes the board, so it waits until you leave the app, the screensaver
+ends or the TV goes off. You can also install it at once: it is at the top of the panel when ready.
 
 Android asks once for permission: choose **Install** under Updates and allow Clatterboard to install
 apps. On Android 11 and older, every update needs a confirmation from that same menu. Automatic
@@ -87,7 +87,8 @@ updates can be turned off there. Only files signed with this project's key are a
 | OK | Open the panel with modes and settings |
 | Play/pause | Rotate through the modes, or stay on this one |
 
-In the panel, OK shows a mode; left and right put it in or out of rotation, or change a setting.
+In the panel, OK shows a mode and stays on it; left and right put it in or out of rotation, or change
+a setting. **Rotate modes**, at the top, or play/pause moves on by itself again.
 The first city is guessed from the TV's time zone.
 
 ## Modes
@@ -111,7 +112,13 @@ The first city is guessed from the TV's time zone.
 | Flap art | Moving colour patterns | | 7 s |
 
 No accounts or API keys are needed. If a source stays unreachable the board says so instead of
-showing old data as live.
+showing old data as live. While rotating, a mode without data gives way after 10 seconds and sits out
+for 5 minutes.
+
+## Burn-in
+
+The picture wanders a little every minute, and dims from 23:00 to 07:00. Change the hours or turn
+that off under **OK > Board > Night dimming**. On an OLED TV, prefer a dark style and let the modes rotate.
 
 ## Styles
 
@@ -132,10 +139,12 @@ mise run lint
 mise run build
 ```
 
-GitHub Actions runs the same on every push and pull request. Renovate proposes new versions weekly.
+GitHub Actions runs the same on every push and pull request, and asks all live sources for data once a week
+(`mise run sources`). Renovate proposes new versions weekly.
 
 To publish a version, raise `appVersion` in `gradle.properties`, commit, and run
-`mise run release "What changed"`. That needs the release key, which is not in this repository.
+`mise run release "What changed"`. It first starts the finished app on a TV emulator (`mise run smoke`)
+and stops if that crashes. Publishing needs the release key, which is not in this repository.
 Your own builds are signed with your debug key, so they cannot update from the releases here. In a
 fork, point `LATEST` in `update/Updater.kt` to your own repository.
 

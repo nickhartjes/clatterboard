@@ -7,13 +7,19 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import io.github.nickhartjes.clatterboard.data.Http
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.security.MessageDigest
@@ -23,6 +29,7 @@ import java.security.MessageDigest
  *
  * A new version is downloaded into an install session, ready to go. Installing closes the app, so
  * that waits until the viewer leaves the board or turns the TV off, or asks for it in the panel.
+ * The app and the screensaver both keep it going, with [keepCurrent], [shown] and [hidden].
  * Android itself refuses any file that is not signed with the same key as the installed app.
  */
 class Updater private constructor(private val context: Context) {
@@ -45,16 +52,58 @@ class Updater private constructor(private val context: Context) {
     /** Whether the viewer has let this app install apps, which Android requires even for updates. */
     val allowed: Boolean get() = context.packageManager.canRequestPackageInstalls()
 
+    // All of this is only used on the main thread.
+    private var displays = 0
+    private var checkedAt = Long.MIN_VALUE
+    private var installingAt = 0L
+    private var quiet = false
+
+    /** Set when Android wanted a confirmation after all, so that it is not asked for behind the viewer's back. */
+    private var needsViewer = false
+
+    /** Checks now and then for as long as it runs. */
+    suspend fun keepCurrent(enabled: Flow<Boolean>) = enabled.distinctUntilChanged().collectLatest { on ->
+        while (on) {
+            // The screensaver may come and go many times an hour.
+            if (checkedAt != Long.MIN_VALUE) {
+                delay((checkedAt + PAUSE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+            }
+            check()
+            // The TV may have started before its network did.
+            delay(if (state.value is State.Failed) RETRY_MS else INTERVAL_MS)
+        }
+    }
+
+    /** The app or the screensaver has come on screen. */
+    fun shown() {
+        displays++
+    }
+
+    /** One of them has gone. With neither left, installing a waiting update disturbs nobody. */
+    fun hidden(mayInstall: Boolean) {
+        displays--
+        if (displays == 0 && mayInstall && !needsViewer && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && allowed) {
+            install()
+            quiet = true
+        }
+    }
+
     /** Looks for a newer version and downloads it. */
     suspend fun check() {
         when (state.value) {
-            is State.Checking, is State.Downloading, is State.Ready, is State.Installing -> return
-            else -> mutable.value = State.Checking
+            is State.Checking, is State.Downloading, is State.Ready -> return
+
+            // An install that never reported back must not block updates for good.
+            is State.Installing -> if (SystemClock.elapsedRealtime() - installingAt < INSTALL_LIMIT_MS) return
+
+            else -> Unit
         }
+        mutable.value = State.Checking
         try {
             val release = Release.parse(Http.text(LATEST)) ?: throw IOException("The release has no app file")
             if (!Release.isNewer(release.version, installed)) {
                 mutable.value = State.UpToDate
+                checkedAt = SystemClock.elapsedRealtime()
                 return
             }
             mutable.value = State.Downloading(release.version)
@@ -98,6 +147,8 @@ class Updater private constructor(private val context: Context) {
     fun install() {
         val ready = state.value as? State.Ready ?: return
         mutable.value = State.Installing(ready.version)
+        installingAt = SystemClock.elapsedRealtime()
+        quiet = false
         try {
             val result = PendingIntent.getBroadcast(
                 context,
@@ -114,11 +165,6 @@ class Updater private constructor(private val context: Context) {
         }
     }
 
-    /** Installs only if that needs no confirmation, for when nobody is looking. */
-    fun installQuietly() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && allowed) install()
-    }
-
     /** The system screen where installing can be allowed, or null if this TV has none. */
     fun permissionScreen(): Intent? = listOf(
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
@@ -130,8 +176,14 @@ class Updater private constructor(private val context: Context) {
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
-                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                if (quiet || confirm == null) {
+                    // Nobody asked for a dialog. The next check gets the update ready for the panel.
+                    needsViewer = true
+                    mutable.value = State.Idle
+                } else {
+                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
             }
 
             PackageInstaller.STATUS_SUCCESS -> Unit // this process is about to be replaced
@@ -157,8 +209,10 @@ class Updater private constructor(private val context: Context) {
     companion object {
         private const val TAG = "Updater"
         private const val LATEST = "https://api.github.com/repos/nickhartjes/clatterboard/releases/latest"
-        const val INTERVAL_MS = 6 * 60 * 60 * 1000L
-        const val RETRY_MS = 5 * 60 * 1000L
+        private const val INTERVAL_MS = 6 * 60 * 60 * 1000L
+        private const val PAUSE_MS = 60 * 60 * 1000L
+        private const val RETRY_MS = 5 * 60 * 1000L
+        private const val INSTALL_LIMIT_MS = 10 * 60 * 1000L
 
         @Volatile private var instance: Updater? = null
 

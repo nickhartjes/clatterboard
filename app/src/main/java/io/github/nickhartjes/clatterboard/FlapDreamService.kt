@@ -4,11 +4,12 @@ import android.service.dreams.DreamService
 import io.github.nickhartjes.clatterboard.audio.Volume
 import io.github.nickhartjes.clatterboard.modes.Conductor
 import io.github.nickhartjes.clatterboard.ui.Stage
+import io.github.nickhartjes.clatterboard.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** The board as the TV's screensaver, with the same modes and settings as the app. */
@@ -27,6 +28,8 @@ class FlapDreamService : DreamService() {
     override fun onDreamingStarted() {
         super.onDreamingStarted()
         val store = SettingsStore.get(this)
+        val updater = Updater.get(this)
+        updater.shown()
         val conductor = Conductor(store, stage::show)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).apply {
             launch {
@@ -35,17 +38,16 @@ class FlapDreamService : DreamService() {
                 }
             }
             launch { conductor.run() }
-            launch {
-                while (true) {
-                    delay(120_000)
-                    stage.shiftPixels()
-                }
-            }
+            launch { stage.protect(store.flow) }
+            launch { updater.keepCurrent(store.flow.map { it.autoUpdate }) }
         }
     }
 
     override fun onDreamingStopped() {
-        scope?.cancel()
+        scope?.let {
+            it.cancel()
+            Updater.get(this).hidden(mayInstall = SettingsStore.get(this).value.autoUpdate)
+        }
         scope = null
         super.onDreamingStopped()
     }

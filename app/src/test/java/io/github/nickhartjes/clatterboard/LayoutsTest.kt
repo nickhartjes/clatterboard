@@ -95,6 +95,18 @@ class LayoutsTest {
         assertEquals("LONDON        18:15    MON", lines[1])
     }
 
+    @Test fun rotationPassesOverModesWithoutData() {
+        val on = setOf(Mode.CLOCK, Mode.NEWS, Mode.SPORT)
+        val down = setOf(Mode.NEWS)
+        assertEquals(Mode.SPORT, Conductor.next(Mode.CLOCK, on) { it in down })
+        assertEquals(Mode.CLOCK, Conductor.next(Mode.SPORT, on) { it in down })
+        // The failing mode itself is left for the next working one.
+        assertEquals(Mode.SPORT, Conductor.next(Mode.NEWS, on) { it in down })
+        // With nothing else to show, the board stays where it is.
+        assertEquals(Mode.NEWS, Conductor.next(Mode.NEWS, on) { true })
+        assertEquals(Mode.CLOCK, Conductor.next(Mode.CLOCK, setOf(Mode.CLOCK)) { false })
+    }
+
     @Test fun rotationWalksThroughEnabledModesOnly() {
         val on = setOf(Mode.CLOCK, Mode.NEWS)
         assertEquals(Mode.NEWS, Conductor.neighbour(Mode.CLOCK, 1, on))

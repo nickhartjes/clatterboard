@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.util.Log
 import io.github.nickhartjes.clatterboard.R
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -69,10 +70,17 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
             if (running) return
             running = true
         }
-        thread = Thread(::mix, "flap-mixer").apply {
+        thread = Thread(::play, "flap-mixer").apply {
             priority = Thread.MAX_PRIORITY
             start()
         }
+    }
+
+    /** A TV that refuses this kind of output gets a silent board, not a crash. */
+    private fun play() = try {
+        mix()
+    } catch (e: RuntimeException) {
+        Log.w("FlapSound", "No sound", e)
     }
 
     fun stop() {

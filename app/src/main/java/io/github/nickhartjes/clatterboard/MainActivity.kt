@@ -23,8 +23,6 @@ import io.github.nickhartjes.clatterboard.ui.Panel
 import io.github.nickhartjes.clatterboard.ui.Stage
 import io.github.nickhartjes.clatterboard.update.Updater
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -68,28 +66,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { conductor.run() }
-                launch {
-                    while (true) {
-                        delay(120_000)
-                        stage.shiftPixels()
-                    }
-                }
-                launch {
-                    store.flow.map { it.autoUpdate }.distinctUntilChanged().collectLatest { on ->
-                        while (on) {
-                            updater.check()
-                            // The TV may have started before its network did.
-                            val failed = updater.state.value is Updater.State.Failed
-                            delay(if (failed) Updater.RETRY_MS else Updater.INTERVAL_MS)
-                        }
-                    }
-                }
+                launch { stage.protect(store.flow) }
+                launch { updater.keepCurrent(store.flow.map { it.autoUpdate }) }
                 launch {
                     updater.state.collect {
-                        if (it is Updater.State.Ready &&
-                            !panelOpen
-                        ) {
-                            say("VERSION ${it.version} IS READY. PRESS OK, THEN GO TO UPDATES")
+                        if (it is Updater.State.Ready && !panelOpen) {
+                            say("VERSION ${it.version} IS READY. PRESS OK, IT IS AT THE TOP")
                         }
                     }
                 }
@@ -98,10 +80,15 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) say("PRESS OK FOR MODES AND SETTINGS")
     }
 
+    override fun onStart() {
+        super.onStart()
+        updater.shown()
+    }
+
     /** Leaving the board, or switching the TV off, is the moment to install a waiting update. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && store.value.autoUpdate) updater.installQuietly()
+        updater.hidden(mayInstall = !isChangingConfigurations && store.value.autoUpdate)
     }
 
     @SuppressLint("RestrictedApi") // public on Activity; the restriction is on the androidx override
@@ -123,8 +110,7 @@ class MainActivity : ComponentActivity() {
 
             // Opens on release; otherwise that release would land on the panel's first row.
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> if (!down) {
-                panelOpen =
-                    true
+                panelOpen = true
             }
 
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE ->
@@ -136,8 +122,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleRotation() {
-        val on = store.value.rotateSeconds == 0
-        store.update { it.copy(rotateSeconds = if (on) 60 else 0) }
+        val on = !store.value.rotating
+        store.update { it.copy(rotating = on) }
         say(if (on) "ROTATING THROUGH MODES" else "STAYING ON ${store.value.mode.label}")
     }
 

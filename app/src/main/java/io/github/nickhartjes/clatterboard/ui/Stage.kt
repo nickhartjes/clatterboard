@@ -1,11 +1,19 @@
 package io.github.nickhartjes.clatterboard.ui
 
 import android.content.Context
+import android.graphics.Color
+import android.view.View
 import android.widget.FrameLayout
 import io.github.nickhartjes.clatterboard.Settings
 import io.github.nickhartjes.clatterboard.audio.FlapSound
 import io.github.nickhartjes.clatterboard.audio.Volume
 import io.github.nickhartjes.clatterboard.board.Board
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import java.time.LocalTime
 
 /** Everything that can be shown: the board, or the flip clock in its place. */
 sealed interface Picture {
@@ -21,11 +29,19 @@ class Stage(context: Context) : FrameLayout(context) {
         alpha = 0f
         visibility = INVISIBLE
     }
+    private val dark = View(context).apply {
+        setBackgroundColor(Color.BLACK)
+        alpha = 0f
+        visibility = GONE
+    }
     private var showsClock = false
+    private var dimmed = false
+    private var step = 0
 
     init {
         addView(board)
         addView(clock)
+        addView(dark)
     }
 
     fun show(picture: Picture) {
@@ -52,10 +68,25 @@ class Stage(context: Context) : FrameLayout(context) {
         clock.style = s.style
     }
 
-    /** Nudges the picture by a few pixels, against OLED burn-in. */
-    fun shiftPixels() {
-        board.shiftPixels()
-        clock.shiftPixels()
+    /** Works against OLED burn-in while the board is up: moves it a little every minute and dims it at night. */
+    suspend fun protect(settings: Flow<Settings>) =
+        settings.map { it.night }.distinctUntilChanged().collectLatest { night ->
+            while (true) {
+                dim(night.covers(LocalTime.now()))
+                // On the minute, when the clocks change anyway and hide the step.
+                delay(60_000 - System.currentTimeMillis() % 60_000)
+                step++
+                board.drift(step)
+                clock.drift(step)
+            }
+        }
+
+    private fun dim(on: Boolean) {
+        if (on == dimmed) return
+        dimmed = on
+        dark.visibility = VISIBLE
+        dark.animate().alpha(if (on) NIGHT else 0f).setDuration(3_000)
+            .withEndAction { if (!dimmed) dark.visibility = GONE }
     }
 
     override fun onAttachedToWindow() {
@@ -66,5 +97,10 @@ class Stage(context: Context) : FrameLayout(context) {
     override fun onDetachedFromWindow() {
         sound.stop()
         super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        /** How much of the light the night takes away. */
+        const val NIGHT = 0.68f
     }
 }

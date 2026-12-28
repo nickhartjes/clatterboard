@@ -15,6 +15,7 @@ import io.github.nickhartjes.clatterboard.board.FlapEngine
 import io.github.nickhartjes.clatterboard.board.Ink
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** What the flip clock shows: one text per card, and AM or PM on the first. */
@@ -28,6 +29,9 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
         var text = ""
         var face: Bitmap? = null
         var previous: Bitmap? = null
+
+        /** The bitmap of an earlier number, drawn over for the next one. */
+        var spare: Bitmap? = null
         var start = 0L
         var landed = true
     }
@@ -35,7 +39,9 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
     private var cards = emptyList<Card>()
     private var period: String? = null
     private var backdrop: Bitmap? = null
-    private var shift = 0
+    private var driftX = 0f
+    private var driftY = 0f
+    private var margin = 0
     private var gap = 0f
 
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -61,6 +67,7 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
         period = time.period
         cards.forEachIndexed { i, card ->
             if (card.text == time.cards[i] && !(i == 0 && newPeriod)) return@forEachIndexed
+            retire(card)
             card.previous = card.face ?: face(card, "", null)
             card.text = time.cards[i]
             card.face = face(card, card.text, if (i == 0) period else null)
@@ -77,9 +84,17 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
         period = null
     }
 
-    fun shiftPixels() {
-        shift = (shift + 1) % BoardView.SHIFTS.size
+    /** These few huge figures burn in the most, so they get to use most of the free space around them. */
+    fun drift(step: Int) {
+        driftX = (Drift.x(step) * margin).roundToInt().toFloat()
+        driftY = (Drift.y(step) * margin).roundToInt().toFloat()
         invalidate()
+    }
+
+    /** Keeps the bitmap of a number that has gone, so that a clock with seconds does not make a new one each time. */
+    private fun retire(card: Card) {
+        card.previous?.let { card.spare = it }
+        card.previous = null
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = rebuild()
@@ -87,8 +102,10 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
     private fun rebuild() {
         layoutCards()
         cards.forEachIndexed { i, card ->
+            retire(card)
+            val old = card.face
             card.face = face(card, card.text, if (i == 0) period else null)
-            card.previous = null
+            card.spare = old
             card.landed = true
             card.start = 0
         }
@@ -107,8 +124,10 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
             card.rect.set(left + i * (size + space), top, left + i * (size + space) + size, top + size)
         }
 
-        val bitmap = Backdrop.create(width, height, style)
+        margin = (width * 0.028f).toInt()
+        val bitmap = Backdrop.create(width, height, style, margin, margin)
         val canvas = Canvas(bitmap)
+        canvas.translate(margin.toFloat(), margin.toFloat())
         val radius = size * RADIUS
         for (card in cards) Backdrop.module(canvas, card.rect, radius)
         val pin = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -128,7 +147,9 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
     private fun face(card: Card, text: String, period: String?): Bitmap? {
         val size = card.rect.width().toInt()
         if (size <= 0) return null
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = card.spare?.takeIf { it.width == size }?.apply { eraseColor(0) }
+            ?: Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        card.spare = null
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val s = size.toFloat()
@@ -175,9 +196,8 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
 
     override fun onDraw(canvas: Canvas) {
         val now = System.nanoTime()
-        val (dx, dy) = BoardView.SHIFTS[shift]
-        canvas.translate(dx.toFloat(), dy.toFloat())
-        backdrop?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        canvas.translate(driftX, driftY)
+        backdrop?.let { canvas.drawBitmap(it, -margin.toFloat(), -margin.toFloat(), null) }
         var moving = false
         cards.forEachIndexed { i, card ->
             val face = card.face ?: return@forEachIndexed
@@ -186,7 +206,7 @@ class FlipClockView(context: Context, private val sound: FlapSound) : View(conte
             if (previous == null || t >= FALL_NS + BOUNCE_NS) {
                 half(canvas, face, card.rect, upper = true)
                 half(canvas, face, card.rect, upper = false)
-                card.previous = null
+                retire(card)
                 return@forEachIndexed
             }
             moving = true

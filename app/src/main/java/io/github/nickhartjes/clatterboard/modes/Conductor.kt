@@ -1,5 +1,6 @@
 package io.github.nickhartjes.clatterboard.modes
 
+import io.github.nickhartjes.clatterboard.Night
 import io.github.nickhartjes.clatterboard.Settings
 import io.github.nickhartjes.clatterboard.SettingsStore
 import io.github.nickhartjes.clatterboard.audio.Volume
@@ -27,6 +28,9 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
     private val sources = Sources()
     private val page = IntArray(Mode.entries.size)
 
+    /** Until when a mode without data is left out of the rotation. */
+    private val restsUntil = LongArray(Mode.entries.size)
+
     /** Bumped on manual navigation, which restarts the current mode's time on the board. */
     private val nudge = MutableStateFlow(0)
 
@@ -38,6 +42,7 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
                 speed = FlapSpeed.STATION,
                 screensaverSound = false,
                 style = Style.SLATE,
+                night = Night.OFF,
                 autoUpdate = true,
             ) to
                 n
@@ -46,6 +51,12 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
 
     fun select(mode: Mode) {
         store.update { it.copy(mode = mode) }
+        nudge.value++
+    }
+
+    /** Shows [mode] and leaves it there. */
+    fun stayOn(mode: Mode) {
+        store.update { it.copy(mode = mode, rotating = false) }
         nudge.value++
     }
 
@@ -61,7 +72,7 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
         val started = System.currentTimeMillis()
         while (true) {
             val m = s.mode
-            var failed = false
+            var retry = 0L // set when there is nothing to show
             val pages = try {
                 if (m == Mode.FLIP_CLOCK) {
                     listOf(Picture.Clock(Layouts.flipClock(ZonedDateTime.now(), s.hour24, s.clockSeconds)))
@@ -70,8 +81,12 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: NoStation) {
+                // Trying again will not help; choosing a station restarts this mode.
+                retry = NO_STATION_RETRY_MS
+                listOf(Picture.Text(noStation(m, e.city)))
             } catch (_: Exception) {
-                failed = true
+                retry = RETRY_MS
                 listOf(Picture.Text(offline(m)))
             }
             val index = page[m.ordinal]
@@ -85,15 +100,16 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
                 m.tickMs == 60_000L -> 60_000 - now % 60_000
                 else -> m.tickMs
             }
-            if (failed) wait = 10_000
+            if (retry > 0) wait = retry
+            restsUntil[m.ordinal] = if (retry > 0) now + REST_MS else 0
 
-            val canRotate = s.rotateSeconds > 0 && s.rotation.any { it != m }
-            if (canRotate) {
-                val left = started + s.rotateSeconds * 1000L - now
+            val next = if (s.rotating) next(m, s.rotation) { restsUntil[it.ordinal] > now } else m
+            if (next != m) {
+                val left = if (retry > 0) ERROR_MS else started + s.rotateSeconds * 1000L - now
                 if (left <= wait) {
-                    delay(left.coerceAtLeast(if (failed) 5_000 else 0))
+                    delay(left.coerceAtLeast(0))
                     // Changes the settings flow, which cancels this call and starts the next mode.
-                    store.update { it.copy(mode = neighbour(m, 1, s.rotation)) }
+                    store.update { it.copy(mode = next) }
                 }
             }
             delay(wait)
@@ -163,13 +179,13 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
     }
 
     private suspend fun station(s: Settings): Station = s.station ?: run {
-        val found = sources.findStation(place(s).name) ?: error("No station")
+        val found = place(s).let { sources.findStation(it.name, near = it) ?: throw NoStation(it.name) }
         store.update { if (it.station == null) it.copy(station = found) else it }
         found
     }
 
     suspend fun findPlace(query: String) = sources.findPlace(query)
-    suspend fun findStation(query: String) = sources.findStation(query)
+    suspend fun findStation(query: String, near: Place? = null) = sources.findStation(query, near)
 
     private fun offline(mode: Mode) = Board().apply {
         text(0, 0, mode.label, Ink.AMBER)
@@ -177,7 +193,28 @@ class Conductor(private val store: SettingsStore, private val show: (Picture) ->
         center(4, "RETRYING", Ink.RED)
     }
 
+    private class NoStation(val city: String) : Exception("No station in $city")
+
+    private fun noStation(mode: Mode, city: String) = Board().apply {
+        text(0, 0, mode.label, Ink.AMBER)
+        center(2, "NO STATION FOUND FOR")
+        center(3, city.uppercase().take(Board.COLS))
+        center(5, "PRESS OK AND CHOOSE ONE", Ink.BLUE)
+        center(6, "UNDER LIVE DATA", Ink.BLUE)
+    }
+
     companion object {
+        private const val RETRY_MS = 10_000L
+        private const val NO_STATION_RETRY_MS = 10 * 60_000L
+
+        /** How long an error stays on a rotating board, and how long that mode then sits out. */
+        private const val ERROR_MS = 10_000L
+        private const val REST_MS = 5 * 60_000L
+
+        /** The mode after [from] in the rotation, passing over those [resting]; [from] if there is none. */
+        fun next(from: Mode, rotation: Set<Mode>, resting: (Mode) -> Boolean): Mode =
+            neighbour(from, 1, rotation.filterNot { it != from && resting(it) }.toSet())
+
         fun neighbour(from: Mode, direction: Int, among: Set<Mode>): Mode {
             val all = Mode.entries
             for (i in 1..all.size) {

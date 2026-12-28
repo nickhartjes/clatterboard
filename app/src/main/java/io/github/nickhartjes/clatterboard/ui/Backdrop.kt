@@ -13,16 +13,14 @@ import kotlin.random.Random
 
 /** The wall behind the flaps: a soft glow from the middle, and the shadows the modules cast on it. */
 object Backdrop {
-    /** A little larger than the screen, so that shifting against burn-in never exposes an edge. */
-    const val MARGIN = 16
-
-    fun create(width: Int, height: Int, style: Style): Bitmap {
-        val bitmap = Bitmap.createBitmap(width + MARGIN, height + MARGIN, Bitmap.Config.ARGB_8888)
+    /** Larger than the screen by [marginX] and [marginY] on each side, so that [Drift] never exposes an edge. */
+    fun create(width: Int, height: Int, style: Style, marginX: Int, marginY: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(width + 2 * marginX, height + 2 * marginY, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint()
         paint.shader = RadialGradient(
-            width / 2f,
-            height * 0.46f,
+            marginX + width / 2f,
+            marginY + height * 0.46f,
             hypot(width.toFloat(), height.toFloat()) / 2,
             opaque(style.casing.first),
             opaque(style.casing.second),

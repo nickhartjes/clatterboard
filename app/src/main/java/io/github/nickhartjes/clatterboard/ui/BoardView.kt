@@ -21,6 +21,7 @@ import io.github.nickhartjes.clatterboard.board.Ink
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Draws the board. Redraws only while something moves. */
@@ -46,7 +47,10 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
     private var originY = 0f
 
     private var lastFrame = System.nanoTime()
-    private var shift = 0
+    private var driftX = 0f
+    private var driftY = 0f
+    private var marginX = 0
+    private var marginY = 0
     private var pending: Board? = null
 
     private val src = Rect()
@@ -78,8 +82,10 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         postInvalidateOnAnimation()
     }
 
-    fun shiftPixels() {
-        shift = (shift + 1) % SHIFTS.size
+    fun drift(step: Int) {
+        // Whole pixels, so that the flaps stay sharp.
+        driftX = (Drift.x(step) * marginX).roundToInt().toFloat()
+        driftY = (Drift.y(step) * marginY).roundToInt().toFloat()
         invalidate()
     }
 
@@ -92,6 +98,10 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         half = ((pitchY * 0.945f - gap) / 2).toInt()
         originX = floor((w - pitchX * cols + (pitchX - flapW)) / 2)
         originY = floor((h - pitchY * rows + (pitchY - 2 * half - gap)) / 2)
+        marginX = (w * 0.006f).toInt()
+        marginY = (h * 0.012f).toInt()
+        driftX = 0f
+        driftY = 0f
         edge.strokeWidth = maxOf(1f, pitchY * 0.012f)
         buildAtlas()
         buildCasing()
@@ -107,9 +117,8 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         engine.forEachLanding(lastFrame, now) { cell, time, last -> sound.land(cell, time, last) }
         lastFrame = now
 
-        val (dx, dy) = SHIFTS[shift]
-        canvas.translate(dx.toFloat(), dy.toFloat())
-        casing?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+        canvas.translate(driftX, driftY)
+        casing?.let { canvas.drawBitmap(it, -marginX.toFloat(), -marginY.toFloat(), null) }
 
         var moving = false
         for (cell in 0 until engine.size) {
@@ -299,8 +308,9 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
 
     /** The wall behind the modules, with a shadow and axle pins for each. */
     private fun buildCasing() {
-        val bitmap = Backdrop.create(width, height, style)
+        val bitmap = Backdrop.create(width, height, style, marginX, marginY)
         val canvas = Canvas(bitmap)
+        canvas.translate(marginX.toFloat(), marginY.toFloat())
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val inset = (pitchX - flapW) * 0.3f
         val module = RectF()
@@ -323,6 +333,5 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         private const val PAD = 2
         private const val PERSPECTIVE = 0.035f
         private const val HALF_PI = (PI / 2).toFloat()
-        val SHIFTS = arrayOf(0 to 0, -2 to 0, -2 to -2, 0 to -2, -4 to -2, -4 to -4, -2 to -4, 0 to -4)
     }
 }

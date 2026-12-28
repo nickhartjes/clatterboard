@@ -3,6 +3,7 @@ package io.github.nickhartjes.clatterboard
 import io.github.nickhartjes.clatterboard.data.Cached
 import io.github.nickhartjes.clatterboard.data.Game
 import io.github.nickhartjes.clatterboard.data.Parse
+import io.github.nickhartjes.clatterboard.data.Place
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -71,6 +72,16 @@ class SourcesTest {
         )},${s("Rotterdam", "LONG_DISTANCE", 0.8)}]"
         assertEquals("Amsterdam Centraal", Parse.station(json, "Amsterdam")?.name)
         assertEquals("Amsterdam Zuid", Parse.station(json, "amsterdam zuid")?.name)
+    }
+
+    @Test fun cityOnlyGetsAStationNearby() {
+        val json = """[{"type":"STOP","id":"uk","name":"Long Barnaby","lat":51.29,"lon":-2.48,"modes":["BUS"]}]"""
+        assertEquals("Long Barnaby", Parse.station(json, "Long")?.name)
+        assertEquals(
+            null,
+            Parse.station(json, "Longyearbyen", Place("Longyearbyen", 78.22, 15.65, "Arctic/Longyearbyen")),
+        )
+        assertEquals("uk", Parse.station(json, "Bath", Place("Bath", 51.38, -2.36, "Europe/London"))?.id)
     }
 
     @Test fun cacheServesOldDataOnlyForAWhile() = runBlocking {

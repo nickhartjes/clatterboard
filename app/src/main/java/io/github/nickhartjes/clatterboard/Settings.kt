@@ -27,10 +27,13 @@ data class Settings(
     val volume: Volume = Volume.MEDIUM,
     val screensaverSound: Boolean = false,
     val speed: FlapSpeed = FlapSpeed.STATION,
-    /** Seconds per mode when rotating; 0 stays on one mode. */
+    /** Moves on to the next mode by itself; otherwise the board stays on [mode]. */
+    val rotating: Boolean = true,
+    /** Seconds per mode when rotating. */
     val rotateSeconds: Int = 60,
     val rotation: Set<Mode> = Mode.entries.toSet() - Mode.MESSAGE - Mode.COUNTDOWN,
     val style: Style = Style.SLATE,
+    val night: Night = Night.FROM_23,
     val clockColor: Block = Block.WHITE,
     /** Adds a card with seconds to the flip clock. */
     val clockSeconds: Boolean = false,
@@ -72,10 +75,13 @@ class SettingsStore private constructor(context: Context) {
             volume = enum("volume", d.volume),
             screensaverSound = prefs.getBoolean("screensaverSound", d.screensaverSound),
             speed = enum("speed", d.speed),
-            rotateSeconds = prefs.getInt("rotateSeconds", d.rotateSeconds),
+            // Up to 1.3 an interval of 0 meant that rotation was off.
+            rotating = prefs.getBoolean("rotating", prefs.getInt("rotateSeconds", d.rotateSeconds) > 0),
+            rotateSeconds = prefs.getInt("rotateSeconds", 0).takeIf { it > 0 } ?: d.rotateSeconds,
             rotation = prefs.getStringSet("rotation", null)
                 ?.mapNotNull { n -> Mode.entries.find { it.name == n } }?.toSet() ?: d.rotation,
             style = enum("style", d.style),
+            night = enum("night", d.night),
             clockColor = enum("clockColor", d.clockColor),
             clockSeconds = prefs.getBoolean("clockSeconds", d.clockSeconds),
             message = prefs.getString("message", null) ?: d.message,
@@ -108,9 +114,11 @@ class SettingsStore private constructor(context: Context) {
         putString("volume", s.volume.name)
         putBoolean("screensaverSound", s.screensaverSound)
         putString("speed", s.speed.name)
+        putBoolean("rotating", s.rotating)
         putInt("rotateSeconds", s.rotateSeconds)
         putStringSet("rotation", s.rotation.map { it.name }.toSet())
         putString("style", s.style.name)
+        putString("night", s.night.name)
         putString("clockColor", s.clockColor.name)
         putBoolean("clockSeconds", s.clockSeconds)
         putString("message", s.message)

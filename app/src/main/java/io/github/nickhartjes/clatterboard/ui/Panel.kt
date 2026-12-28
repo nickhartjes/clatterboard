@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nickhartjes.clatterboard.Night
 import io.github.nickhartjes.clatterboard.R
 import io.github.nickhartjes.clatterboard.Settings
 import io.github.nickhartjes.clatterboard.SettingsStore
@@ -124,7 +125,11 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
     val first = remember { FocusRequester() }
     var status by remember { mutableStateOf<String?>(null) }
     val initialMode = remember { store.value.mode }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (initialMode.ordinal - 2).coerceAtLeast(0))
+    // Decided when the panel opens, so that no row moves under the viewer's thumb.
+    val updateReady = remember { updater.state.value is Updater.State.Ready }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (initialMode.ordinal - if (updateReady) 0 else 1).coerceAtLeast(0),
+    )
 
     LaunchedEffect(Unit) { first.requestFocus() }
 
@@ -149,6 +154,14 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            if (updateReady) item { UpdateRow(updater, onStatus = { status = it }) }
+            item {
+                Choice("Rotate modes", ROTATIONS, if (s.rotating) s.rotateSeconds else 0, ::rotationLabel) { v ->
+                    store.update {
+                        if (v == 0) it.copy(rotating = false) else it.copy(rotating = true, rotateSeconds = v)
+                    }
+                }
+            }
             item { Heading("Modes") }
             items(Mode.entries) { mode ->
                 val on = mode in s.rotation
@@ -158,7 +171,10 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                     value = if (on) "In rotation" else "",
                     active = s.mode == mode,
                     modifier = if (mode == initialMode) Modifier.focusRequester(first) else Modifier,
-                    onClick = { conductor.select(mode) },
+                    onClick = {
+                        conductor.stayOn(mode)
+                        status = "Staying on ${mode.label}. Rotate modes, at the top, moves on by itself."
+                    },
                     onSide = {
                         store.update { it.copy(rotation = if (on) it.rotation - mode else it.rotation + mode) }
                     },
@@ -168,9 +184,9 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
             item { Heading("Board") }
             item { Choice("Style", Style.entries, s.style, { it.label }) { v -> store.update { it.copy(style = v) } } }
             item {
-                Choice("Rotate modes", ROTATIONS, s.rotateSeconds, {
-                    rotationLabel(it)
-                }) { v -> store.update { it.copy(rotateSeconds = v) } }
+                Choice("Night dimming", Night.entries, s.night, { it.label }) { v ->
+                    store.update { it.copy(night = v) }
+                }
             }
             item {
                 Choice("Flap sound", Volume.entries, s.volume, { it.label }) { v ->
@@ -223,7 +239,9 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                         lookUp(q) {
                             val p = conductor.findPlace(q)
                             // A new city also gets its own main station.
-                            val station = p?.let { runCatching { conductor.findStation(it.name) }.getOrNull() }
+                            val station = p?.let {
+                                runCatching { conductor.findStation(it.name, near = it) }.getOrNull()
+                            }
                             if (p != null) store.update { it.copy(place = p, station = station) }
                             p != null
                         }
@@ -285,40 +303,7 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
 
             item { Heading("Updates") }
             item { Toggle("Update automatically", s.autoUpdate) { v -> store.update { it.copy(autoUpdate = v) } } }
-            item {
-                val u = update
-                Item(
-                    title =
-                    if (u is Updater.State.Ready) "Install version ${u.version}" else "Version ${updater.installed}",
-                    value = when (u) {
-                        Updater.State.Idle -> "Check now"
-                        Updater.State.Checking -> "Checking"
-                        Updater.State.UpToDate -> "Up to date"
-                        is Updater.State.Downloading -> "Downloading ${u.version}"
-                        is Updater.State.Ready -> "Install now"
-                        is Updater.State.Installing -> "Installing"
-                        is Updater.State.Failed -> "Try again"
-                    },
-                ) {
-                    status = null
-                    when {
-                        u !is Updater.State.Ready -> scope.launch { updater.check() }
-
-                        updater.allowed -> updater.install()
-
-                        else -> {
-                            val opened =
-                                updater.permissionScreen()?.let { runCatching { context.startActivity(it) }.isSuccess }
-                                    ?: false
-                            status = if (opened) {
-                                "Allow Clatterboard to install apps, then choose Install again."
-                            } else {
-                                "Allow Clatterboard under Unknown sources in the TV settings."
-                            }
-                        }
-                    }
-                }
-            }
+            item { UpdateRow(updater, onStatus = { status = it }) }
 
             item { Heading("Sources") }
             item {
@@ -337,12 +322,54 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
         }
         Label(
             status ?: (update as? Updater.State.Failed)?.reason
-                ?: "OK shows a mode.  ◀ ▶ puts it in or out of rotation.",
+                ?: "OK stays on a mode.  ◀ ▶ puts it in or out of rotation.",
             14.sp,
             if (status != null) Amber else Muted,
             Modifier.fillMaxWidth().background(Color(0xFF1C2027)).padding(horizontal = 32.dp, vertical = 12.dp),
             maxLines = 3,
         )
+    }
+}
+
+/** Shows where updating stands; OK checks, or installs what is ready. */
+@Composable
+private fun UpdateRow(updater: Updater, onStatus: (String?) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val u by updater.state.collectAsState()
+    val ready = u as? Updater.State.Ready
+    Item(
+        title =
+        if (ready != null) "Install version ${ready.version}" else "Version ${updater.installed}",
+        value = when (val now = u) {
+            Updater.State.Idle -> "Check now"
+            Updater.State.Checking -> "Checking"
+            Updater.State.UpToDate -> "Up to date"
+            is Updater.State.Downloading -> "Downloading ${now.version}"
+            is Updater.State.Ready -> "Install now"
+            is Updater.State.Installing -> "Installing"
+            is Updater.State.Failed -> "Try again"
+        },
+    ) {
+        onStatus(null)
+        when {
+            ready == null -> scope.launch { updater.check() }
+
+            updater.allowed -> updater.install()
+
+            else -> {
+                val opened =
+                    updater.permissionScreen()?.let { runCatching { context.startActivity(it) }.isSuccess }
+                        ?: false
+                onStatus(
+                    if (opened) {
+                        "Allow Clatterboard to install apps, then choose Install again."
+                    } else {
+                        "Allow Clatterboard under Unknown sources in the TV settings."
+                    },
+                )
+            }
+        }
     }
 }
 
