@@ -101,4 +101,13 @@ class LayoutsTest {
         assertEquals(Mode.CLOCK, Conductor.neighbour(Mode.ART, 1, on))
         assertEquals(Mode.CLOCK, Conductor.neighbour(Mode.CLOCK, 1, emptySet()))
     }
+
+    @Test
+    fun countdownWithoutADateReachesNewYear() {
+        fun at(time: String) = Layouts.countdown("NEW YEAR", null, ZonedDateTime.parse(time)).lines().joinToString(" ")
+        assertTrue("HOURS : MINUTES" in at("2026-12-31T23:59:30+01:00[Europe/Amsterdam]"))
+        assertTrue("THE DAY IS HERE" in at("2027-01-01T00:00:00+01:00[Europe/Amsterdam]"))
+        assertTrue("THE DAY IS HERE" in at("2027-01-01T23:59:00+01:00[Europe/Amsterdam]"))
+        assertTrue("DAYS" in at("2027-01-02T00:00:00+01:00[Europe/Amsterdam]"))
+    }
 }

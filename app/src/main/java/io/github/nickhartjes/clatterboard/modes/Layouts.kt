@@ -226,7 +226,8 @@ object Layouts {
     }
 
     fun countdown(title: String, target: LocalDate?, now: ZonedDateTime) = board {
-        val date = target ?: LocalDate.of(now.year + 1, 1, 1)
+        // Without a date it counts to New Year, and stays on it all of 1 January.
+        val date = target ?: LocalDate.of(if (now.dayOfYear == 1) now.year else now.year + 1, 1, 1)
         val left = Duration.between(now, date.atStartOfDay(now.zone))
         center(0, title, Ink.AMBER)
         when {
