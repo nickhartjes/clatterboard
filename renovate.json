@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "description": "Updates once a week, after a day's wait. Security updates come at once.",
+  "minimumReleaseAge": "1 day",
+  "schedule": ["before 6am on monday"],
+  "timezone": "Europe/Amsterdam",
+  "packageRules": [
+    {
+      "description": "Minor and patch updates in one pull request, so one CI run covers them",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "minor and patch updates"
+    }
+  ]
+}

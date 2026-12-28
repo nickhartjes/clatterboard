@@ -14,7 +14,7 @@ apk=app/build/outputs/apk/release/app-release.apk
 [ -f ~/.android/split-flap/signing.properties ] || { echo "The release key is missing." >&2; exit 1; }
 ! gh release view "v$version" >/dev/null 2>&1 || { echo "v$version is already published." >&2; exit 1; }
 
-./gradlew -q :app:testDebugUnitTest :app:assembleRelease
+./gradlew -q :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 # Always the same name: the Downloader code points at releases/latest/download/clatterboard.apk.
 mkdir -p build
 cp "$apk" build/clatterboard.apk

@@ -4,6 +4,8 @@
 
 # Clatterboard
 
+[![CI](https://github.com/nickhartjes/clatterboard/actions/workflows/ci.yml/badge.svg)](https://github.com/nickhartjes/clatterboard/actions/workflows/ci.yml)
+
 Split-flap board for Android TV
 
 **Turn your TV into a station departure board.**<br>
@@ -118,15 +120,22 @@ Slate (default), Midnight, Charcoal, Terminal, Railway, Airport, Ivory, Daylight
 
 ## Build
 
-Needs JDK 17+ and the Android SDK (platform 37.2).
+Needs the Android SDK (platform 37.2) and [mise](https://mise.jdx.dev), which installs Java and the
+check tools.
 
 ```sh
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest :app:lintDebug
+mise install
+mise run setup   # git hooks: checks before a commit, unit tests before a push
+mise run check   # formatting, scripts, workflows, typos, secrets
+mise run test
+mise run lint
+mise run build
 ```
 
+GitHub Actions runs the same on every push and pull request. Renovate proposes new versions weekly.
+
 To publish a version, raise `appVersion` in `gradle.properties`, commit, and run
-`tools/release.sh "What changed"`. That needs the release key, which is not in this repository.
+`mise run release "What changed"`. That needs the release key, which is not in this repository.
 Your own builds are signed with your debug key, so they cannot update from the releases here. In a
 fork, point `LATEST` in `update/Updater.kt` to your own repository.
 

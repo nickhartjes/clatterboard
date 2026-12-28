@@ -1,0 +1,32 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+// Licence texts and Gradle's own scripts stay as their authors wrote them.
+local others = List("app/src/main/assets/*_ofl.txt", "gradlew", "gradlew.bat")
+
+// Checks for the whole project. On commit they run on the staged files and repair what they can.
+// CI runs the same steps with `hk check --all`. Skip them once with `HK=0 git commit`.
+steps {
+    ["trailing-whitespace"] = (Builtins.trailing_whitespace) { exclude = others }
+    ["newlines"] = (Builtins.newlines) { exclude = others }
+    ["merge-conflict"] = Builtins.check_merge_conflict
+    ["private-key"] = Builtins.detect_private_key
+    ["large-files"] = (Builtins.check_added_large_files) { exclude = List("docs/*.png") }
+    ["betterleaks"] = Builtins.betterleaks
+    ["ktlint"] = Builtins.ktlint
+    ["shellcheck"] = (Builtins.shellcheck) { exclude = others }
+    ["actionlint"] = Builtins.actionlint
+    ["zizmor"] = Builtins.zizmor
+    ["typos"] = (Builtins.typos) { exclude = others }
+}
+
+hooks {
+    ["pre-push"] {
+        steps {
+            ["test"] {
+                glob = List("app/**", "*.kts", "gradle.properties", "gradle/**")
+                check = "mise run test"
+            }
+        }
+    }
+}
