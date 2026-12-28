@@ -1,5 +1,139 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
 
-# split-flap
+<img src="app/src/main/res/drawable-xhdpi/banner.png" width="320" alt="Split Flap">
 
-Created in [T3 Code](https://t3.codes).
+# Split Flap for Android TV
+
+**Turn your TV into a station departure board.**<br>
+Live data, flaps that really fall, and the sound of a real Solari board.
+
+[**Download the latest version**](https://github.com/nickhartjes/split-flap/releases/latest)
+
+<img src="docs/departures.png" width="820" alt="Live train departures from Berlin Hbf">
+
+</div>
+
+- **14 modes**: trains, weather, aircraft overhead, news, scores, prices, clocks and more
+- **8 styles**: from near-black Midnight to blue-and-yellow Railway and vintage Ivory
+- **Mechanical motion**: every flap passes every character, falls under gravity and bounces
+- **Recorded sound**: one real flap hit for each flap that lands, not a loop
+- **Screensaver**: the same board when the TV is idle
+- **Updates itself**, and needs no accounts or API keys
+
+| | |
+| --- | --- |
+| ![Clock, Charcoal style](docs/clock.png) | ![Weather, Railway style](docs/weather.png) |
+| ![Space station, Terminal style](docs/space.png) | ![Crypto, Ivory style](docs/crypto.png) |
+| ![Flap art, Midnight style](docs/art.png) | ![The board while flipping](docs/flipping.png) |
+
+## Install
+
+Needs Android TV or Google TV with Android 8 or newer.
+
+1. On the TV, turn on developer options and network debugging.
+2. Download the `.apk` from the [latest release](https://github.com/nickhartjes/split-flap/releases/latest).
+3. Install it from a computer:
+
+   ```sh
+   adb connect <tv-address>
+   adb install split-flap-<version>.apk
+   ```
+
+A file manager or downloader app on the TV works too.
+
+### As the screensaver
+
+Choose **OK > Board > Use as screensaver** and pick Split Flap in the TV's own list. Many TVs, Google TV
+in particular, have no menu for third-party screensavers. There, set it once from a computer:
+
+```sh
+adb shell settings put secure screensaver_components com.splitflap.tv/.FlapDreamService
+```
+
+### Updates
+
+The app looks for a new version when it starts and every 6 hours, and downloads it in the background.
+Installing closes the board, so it waits until you leave the app or turn the TV off. You can also
+install it at once under **OK > Updates**.
+
+Android asks once for permission: choose **Install** under Updates and allow Split Flap to install
+apps. On Android 11 and older, every update needs a confirmation from that same menu. Automatic
+updates can be turned off there. Only files signed with this project's key are accepted.
+
+## Remote
+
+| Key | Action |
+| --- | --- |
+| Left / right | Previous / next mode |
+| Up / down | Previous / next page (news, sport, history) |
+| OK | Open the panel with modes and settings |
+| Play/pause | Rotate through the modes, or stay on this one |
+
+In the panel, OK shows a mode; left and right put it in or out of rotation, or change a setting.
+The first city is guessed from the TV's time zone.
+
+## Modes
+
+| Mode | Shows | Source | Refresh |
+| --- | --- | --- | --- |
+| Clock | Large time, date | TV clock | 1 min |
+| Weather | Now and the next 4 days | Open-Meteo | 10 min |
+| Departures | Trains or all transport from a station; red time = delayed | Transitous | 30 s |
+| Flights | Nearest aircraft in the air | adsb.lol | 15 s |
+| News | Headlines from BBC, NOS, The Guardian or Hacker News | RSS | 5 min |
+| Sport | Scores and fixtures for 8 leagues | ESPN (unofficial) | 30 s |
+| Crypto | 7 coins with 24 h change | CoinGecko | 90 s |
+| Currencies | Daily reference rates | Frankfurter | 1 h |
+| World clock | Home and 6 cities | TV clock | 1 min |
+| Space station | ISS position and speed | wheretheiss.at | 10 s |
+| On this day | Events from past years | Wikipedia | daily |
+| Countdown | Days, then hours and minutes | your date | 1 min |
+| Message | Your own text | | |
+| Flap art | Moving colour patterns | | 7 s |
+
+No accounts or API keys are needed. If a source stays unreachable the board says so instead of
+showing old data as live.
+
+## Styles
+
+Midnight (default), Charcoal, Terminal, Railway, Airport, Ivory, Daylight and Phosphor. Choose one under
+**OK > Board > Style**; the board changes at once.
+
+## Build
+
+Needs JDK 17+ and the Android SDK (platform 37.2).
+
+```sh
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:lintDebug
+```
+
+To publish a version, raise `appVersion` in `gradle.properties`, commit, and run
+`tools/release.sh "What changed"`. That needs the release key, which is not in this repository.
+Your own builds are signed with your debug key, so they cannot update from the releases here. In a
+fork, point `LATEST` in `update/Updater.kt` to your own repository.
+
+## How it works
+
+- `board/FlapEngine.kt`: motion as a pure function of time. Every module has one fixed drum that
+  turns only forwards, so it passes every face on the way. Flaps topple under gravity, several are
+  in the air at once, and the last one bounces.
+- `audio/FlapSound.kt`: mixes one recorded hit per landing flap, at the sample where it lands and
+  panned to its column. There is no loop.
+- `ui/BoardView.kt`: draws the board, only while something moves.
+- `data/Sources.kt`: feeds and parsers. `modes/Layouts.kt`: one pure function per mode.
+- `update/Updater.kt`: finds, downloads and installs new releases.
+- To add a mode: an entry in `modes/Mode.kt`, a layout, and a branch in `Conductor.build`.
+- To add a style: one entry in `ui/Style.kt`.
+
+## Credits
+
+- Flap sound: cut with `tools/cut_flaps.py` from
+  [mab-bigboard-mono-lowcut](https://freesound.org/s/23025/) by mab,
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), filtered, denoised and split into hits.
+  It is the Solari board of Philadelphia's 30th Street Station, recorded in 2006.
+- Typefaces: [Barlow](https://github.com/jpt/barlow), [B612](https://github.com/polarsys/b612) and
+  [Arvo](https://fonts.google.com/specimen/Arvo), SIL Open Font License.
+- Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0); aircraft data by
+  [adsb.lol](https://adsb.lol/) (ODbL); departures by [Transitous](https://transitous.org/).
+  Scores come from an unofficial ESPN feed. Several of these services are free for non-commercial use only; check their terms before publishing.
