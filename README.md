@@ -9,7 +9,8 @@ Split-flap board for Android TV
 **Turn your TV into a station departure board.**<br>
 Live data, flaps that really fall, and the sound of a real Solari board.
 
-[**Download the latest version**](https://github.com/nickhartjes/clatterboard/releases/latest)
+[**Download the latest version**](https://github.com/nickhartjes/clatterboard/releases/latest)<br>
+On the TV: enter code [**5659800**](https://aftv.news/5659800) in [Downloader](#on-the-tv-with-downloader)
 
 <img src="docs/flip-clock.png" width="820" alt="The full-screen flip clock in the Slate style">
 
@@ -36,7 +37,9 @@ Needs Android TV or Google TV with Android 8 or newer.
 ### On the TV, with Downloader
 
 1. Install [Downloader](https://www.aftvnews.com/downloader/) by AFTVnews from the TV's app store.
-2. Enter this address on its home screen. It always gives the latest version:
+2. Enter the code **`5659800`** on its home screen. It always gives the latest version.
+
+   The full address works too:
 
    ```
    https://github.com/nickhartjes/clatterboard/releases/latest/download/clatterboard.apk
