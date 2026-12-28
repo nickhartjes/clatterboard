@@ -24,11 +24,10 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /** Draws the board. Redraws only while something moves. */
-class BoardView(context: Context) : View(context) {
+class BoardView(context: Context, private val sound: FlapSound) : View(context) {
     private val cols = Board.COLS
     private val rows = Board.ROWS
     private val engine = FlapEngine(cols, rows)
-    val sound = FlapSound(context, cols * rows, cols)
 
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val shade = Paint()
@@ -57,7 +56,7 @@ class BoardView(context: Context) : View(context) {
         get() = engine.speed
         set(value) { engine.speed = value }
 
-    var style = Style.MIDNIGHT
+    var style = Style.SLATE
         set(value) {
             if (field == value) return
             field = value
@@ -77,27 +76,16 @@ class BoardView(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 
-    /** Nudges the whole picture by a few pixels, against OLED burn-in. */
     fun shiftPixels() {
         shift = (shift + 1) % SHIFTS.size
         invalidate()
-    }
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        sound.start()
-    }
-
-    override fun onDetachedFromWindow() {
-        sound.stop()
-        super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (w == 0 || h == 0) return
         pitchX = floor(minOf(w * 0.965f / cols, h * 0.93f / rows / 1.66f))
         pitchY = floor(pitchX * 1.66f)
-        flapW = (pitchX * 0.93f).toInt()
+        flapW = (pitchX * 0.92f).toInt()
         gap = maxOf(1, (pitchY * 0.014f).toInt())
         half = ((pitchY * 0.945f - gap) / 2).toInt()
         originX = floor((w - pitchX * cols + (pitchX - flapW)) / 2)
@@ -297,24 +285,18 @@ class BoardView(context: Context) : View(context) {
         return 0xFF shl 24 or ch(16) or ch(8) or ch(0)
     }
 
-    /** The painted steel around the modules, with a dark well and axle pins for each. */
+    /** The wall behind the modules, with a shadow and axle pins for each. */
     private fun buildCasing() {
-        // Oversized so the burn-in shift never exposes an edge.
-        val bitmap = Bitmap.createBitmap(width + 16, height + 16, Bitmap.Config.ARGB_8888)
+        val bitmap = Backdrop.create(width, height, style)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), rgb(style.casing.first), rgb(style.casing.second), Shader.TileMode.CLAMP)
-        canvas.drawPaint(paint)
-        paint.shader = null
-        val inset = (pitchX - flapW) * 0.32f
+        val inset = (pitchX - flapW) * 0.3f
+        val module = RectF()
         for (row in 0 until rows) for (col in 0 until cols) {
             val x = originX + col * pitchX
             val y = originY + row * pitchY
-            paint.color = 0xFF000000.toInt()
-            canvas.drawRoundRect(
-                x - inset, y - inset, x + flapW + inset, y + 2 * half + gap + inset,
-                flapW * 0.08f, flapW * 0.08f, paint,
-            )
+            module.set(x, y, x + flapW, y + 2 * half + gap)
+            Backdrop.module(canvas, module, flapW * style.corner)
             paint.color = rgb(style.pin)
             val pin = pitchY * 0.035f
             canvas.drawRect(x - inset, y + half - pin, x, y + half + gap + pin, paint)
@@ -323,10 +305,10 @@ class BoardView(context: Context) : View(context) {
         casing = bitmap
     }
 
-    private companion object {
-        const val PAD = 2
-        const val PERSPECTIVE = 0.035f
-        const val HALF_PI = (PI / 2).toFloat()
+    companion object {
+        private const val PAD = 2
+        private const val PERSPECTIVE = 0.035f
+        private const val HALF_PI = (PI / 2).toFloat()
         val SHIFTS = arrayOf(0 to 0, -2 to 0, -2 to -2, 0 to -2, -4 to -2, -4 to -4, -2 to -4, 0 to -4)
     }
 }

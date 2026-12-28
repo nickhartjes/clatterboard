@@ -19,7 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nickhartjes.clatterboard.modes.Conductor
 import io.github.nickhartjes.clatterboard.modes.Mode
-import io.github.nickhartjes.clatterboard.ui.BoardView
+import io.github.nickhartjes.clatterboard.ui.Stage
 import io.github.nickhartjes.clatterboard.ui.Panel
 import io.github.nickhartjes.clatterboard.update.Updater
 import kotlinx.coroutines.delay
@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: SettingsStore
-    private lateinit var board: BoardView
+    private lateinit var stage: Stage
     private lateinit var conductor: Conductor
     private lateinit var updater: Updater
     private var panelOpen by mutableStateOf(false)
@@ -46,8 +46,8 @@ class MainActivity : ComponentActivity() {
         }
 
         store = SettingsStore.get(this)
-        board = BoardView(this)
-        conductor = Conductor(store, board::show)
+        stage = Stage(this)
+        conductor = Conductor(store, stage::show)
         updater = Updater.get(this)
         val overlay = ComposeView(this).apply {
             setContent {
@@ -55,15 +55,15 @@ class MainActivity : ComponentActivity() {
                 Panel(panelOpen, toast, store, conductor, updater)
             }
         }
-        setContentView(FrameLayout(this).apply { addView(board); addView(overlay) })
+        setContentView(FrameLayout(this).apply { addView(stage); addView(overlay) })
 
         lifecycleScope.launch {
-            store.flow.collect { board.sound.volume = it.volume; board.speed = it.speed; board.style = it.style }
+            store.flow.collect { stage.apply(it) }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { conductor.run() }
-                launch { while (true) { delay(120_000); board.shiftPixels() } }
+                launch { while (true) { delay(120_000); stage.shiftPixels() } }
                 launch {
                     store.flow.map { it.autoUpdate }.distinctUntilChanged().collectLatest { on ->
                         while (on) {

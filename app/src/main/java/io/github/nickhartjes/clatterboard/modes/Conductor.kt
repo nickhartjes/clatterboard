@@ -9,6 +9,7 @@ import io.github.nickhartjes.clatterboard.board.Ink
 import io.github.nickhartjes.clatterboard.data.Place
 import io.github.nickhartjes.clatterboard.data.Sources
 import io.github.nickhartjes.clatterboard.data.Station
+import io.github.nickhartjes.clatterboard.ui.Picture
 import io.github.nickhartjes.clatterboard.ui.Style
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -22,7 +23,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** Decides what is on the board: runs the current mode, pages through it and rotates to the next. */
-class Conductor(private val store: SettingsStore, private val show: (Board) -> Unit) {
+class Conductor(private val store: SettingsStore, private val show: (Picture) -> Unit) {
     private val sources = Sources()
     private val page = IntArray(Mode.entries.size)
 
@@ -32,7 +33,7 @@ class Conductor(private val store: SettingsStore, private val show: (Board) -> U
     suspend fun run() {
         combine(store.flow, nudge) { s, n ->
             // Sound, speed, style and updates do not change what is shown, so they must not restart the mode.
-            s.copy(volume = Volume.OFF, speed = FlapSpeed.STATION, screensaverSound = false, style = Style.MIDNIGHT, autoUpdate = true) to n
+            s.copy(volume = Volume.OFF, speed = FlapSpeed.STATION, screensaverSound = false, style = Style.SLATE, autoUpdate = true) to n
         }.distinctUntilChanged().collectLatest { (s, _) -> play(s) }
     }
 
@@ -55,20 +56,28 @@ class Conductor(private val store: SettingsStore, private val show: (Board) -> U
             val m = s.mode
             var failed = false
             val pages = try {
-                build(s)
+                if (m == Mode.FLIP_CLOCK) {
+                    listOf(Picture.Clock(Layouts.flipClock(ZonedDateTime.now(), s.hour24, s.clockSeconds)))
+                } else {
+                    build(s).map(Picture::Text)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 failed = true
-                listOf(offline(m))
+                listOf(Picture.Text(offline(m)))
             }
             val index = page[m.ordinal]
             show(pages[Math.floorMod(index, pages.size)])
             page[m.ordinal] = if (m == Mode.ART || pages.size > 1) index + 1 else 0
 
             val now = System.currentTimeMillis()
-            // Clock-like modes change exactly on the minute.
-            var wait = if (m.tickMs == 60_000L) 60_000 - now % 60_000 else m.tickMs
+            // Clock-like modes change exactly on the minute or second.
+            var wait = when {
+                m == Mode.FLIP_CLOCK && s.clockSeconds -> 1000 - now % 1000
+                m.tickMs == 60_000L -> 60_000 - now % 60_000
+                else -> m.tickMs
+            }
             if (failed) wait = 10_000
 
             val canRotate = s.rotateSeconds > 0 && s.rotation.any { it != m }
@@ -87,6 +96,7 @@ class Conductor(private val store: SettingsStore, private val show: (Board) -> U
     private suspend fun build(s: Settings): List<Board> {
         val now = ZonedDateTime.now()
         return when (s.mode) {
+            Mode.FLIP_CLOCK -> error("Not a board")
             Mode.CLOCK -> listOf(Layouts.clock(now, s.hour24, s.clockColor))
             Mode.WORLD -> listOf(Layouts.world(Instant.now(), s.place, s.hour24))
             Mode.WEATHER -> place(s).let { listOf(Layouts.weather(it, sources.weather.get(it to s.metric), s.metric, s.hour24)) }

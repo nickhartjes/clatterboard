@@ -3,6 +3,7 @@ package io.github.nickhartjes.clatterboard.modes
 /** Everything the board can show. [tickMs] is how often the picture is rebuilt. */
 enum class Mode(val label: String, val about: String, val tickMs: Long) {
     CLOCK("CLOCK", "Large time and date", 60_000),
+    FLIP_CLOCK("FLIP CLOCK", "Full screen, a few huge cards", 60_000),
     WEATHER("WEATHER", "Current weather and forecast", 60_000),
     DEPARTURES("DEPARTURES", "Live trains from your station", 15_000),
     FLIGHTS("FLIGHTS", "Aircraft overhead right now", 15_000),

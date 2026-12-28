@@ -6,7 +6,8 @@ import io.github.nickhartjes.clatterboard.board.Block
 import io.github.nickhartjes.clatterboard.board.Ink
 
 /**
- * A complete look for the board. Colours are RGB, each surface as a gradient from top to bottom.
+ * A complete look for the board. Colours are RGB, each flap half as a gradient from top to bottom and
+ * the [casing] from the middle of the screen to its corners.
  * [inks] follow the order of [Ink]: main text, headings, good, bad, secondary.
  */
 enum class Style(
@@ -21,7 +22,14 @@ enum class Style(
     /** Corner radius as a fraction of the flap's width. */
     val corner: Float = 0.07f,
     @param:FontRes val font: Int = R.font.barlow_semi_condensed,
+    /** For the large figures of the flip clock. */
+    @param:FontRes val clockFont: Int = R.font.bebas_neue,
 ) {
+    SLATE(
+        "SLATE", 0x30353D to 0x2B3037, 0x282C33 to 0x24282E, 0x20252C to 0x0D1014, 0x737880,
+        listOf(0xF4F2EC, 0xF0B95A, 0x74CC8B, 0xF0716A, 0x7FB9EE),
+        shine = 0x14, corner = 0.1f, font = R.font.bebas_neue,
+    ),
     MIDNIGHT(
         "MIDNIGHT", 0x141415 to 0x0E0E0F, 0x111112 to 0x0A0A0B, 0x050506 to 0x000000, 0x262628,
         listOf(0xF3EFE4, 0xF5B52E, 0x63C66F, 0xF0574A, 0x6DB3F2),
@@ -47,7 +55,7 @@ enum class Style(
     IVORY(
         "IVORY", 0xF4ECD8 to 0xE6DCC3, 0xEFE6D0 to 0xDCD1B6, 0x4A2F1E to 0x2E1C11, 0xB08D57,
         listOf(0x231C15, 0x9A3B1B, 0x2F6B3A, 0xB3261E, 0x24528A),
-        shine = 0x70, corner = 0.1f, font = R.font.arvo,
+        shine = 0x70, corner = 0.1f, font = R.font.arvo, clockFont = R.font.arvo,
     ),
     DAYLIGHT(
         "DAYLIGHT", 0xFFFFFF to 0xF1F2F3, 0xF8F9F9 to 0xE6E8EA, 0xC9CED2 to 0xAEB4B9, 0x7D858B,

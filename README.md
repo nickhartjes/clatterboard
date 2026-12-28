@@ -11,12 +11,12 @@ Live data, flaps that really fall, and the sound of a real Solari board.
 
 [**Download the latest version**](https://github.com/nickhartjes/clatterboard/releases/latest)
 
-<img src="docs/departures.png" width="820" alt="Live train departures from Berlin Hbf">
+<img src="docs/flip-clock.png" width="820" alt="The full-screen flip clock in the Slate style">
 
 </div>
 
-- **14 modes**: trains, weather, aircraft overhead, news, scores, prices, clocks and more
-- **8 styles**: from near-black Midnight to blue-and-yellow Railway and vintage Ivory
+- **15 modes**: a full-screen flip clock, trains, weather, aircraft overhead, news, scores, prices, clocks and more
+- **9 styles**: from soft Slate and near-black Midnight to blue-and-yellow Railway and vintage Ivory
 - **Mechanical motion**: every flap passes every character, falls under gravity and bounces
 - **Recorded sound**: one real flap hit for each flap that lands, not a loop
 - **Screensaver**: the same board when the TV is idle
@@ -24,7 +24,8 @@ Live data, flaps that really fall, and the sound of a real Solari board.
 
 | | |
 | --- | --- |
-| ![Clock, Charcoal style](docs/clock.png) | ![Weather, Railway style](docs/weather.png) |
+| ![Departures, Slate style](docs/departures.png) | ![Flip clock, Ivory style](docs/flip-ivory.png) |
+| ![Clock, Charcoal style](docs/clock.png) | ![Weather, Daylight style](docs/weather.png) |
 | ![Space station, Terminal style](docs/space.png) | ![Crypto, Ivory style](docs/crypto.png) |
 | ![Flap art, Midnight style](docs/art.png) | ![The board while flipping](docs/flipping.png) |
 
@@ -89,6 +90,7 @@ The first city is guessed from the TV's time zone.
 | Mode | Shows | Source | Refresh |
 | --- | --- | --- | --- |
 | Clock | Large time, date | TV clock | 1 min |
+| Flip clock | A few huge cards; seconds optional | TV clock | 1 min or 1 s |
 | Weather | Now and the next 4 days | Open-Meteo | 10 min |
 | Departures | Trains or all transport from a station; red time = delayed | Transitous | 30 s |
 | Flights | Nearest aircraft in the air | adsb.lol | 15 s |
@@ -108,7 +110,7 @@ showing old data as live.
 
 ## Styles
 
-Midnight (default), Charcoal, Terminal, Railway, Airport, Ivory, Daylight and Phosphor. Choose one under
+Slate (default), Midnight, Charcoal, Terminal, Railway, Airport, Ivory, Daylight and Phosphor. Choose one under
 **OK > Board > Style**; the board changes at once.
 
 ## Build
@@ -133,6 +135,7 @@ fork, point `LATEST` in `update/Updater.kt` to your own repository.
 - `audio/FlapSound.kt`: mixes one recorded hit per landing flap, at the sample where it lands and
   panned to its column. There is no loop.
 - `ui/BoardView.kt`: draws the board, only while something moves.
+- `ui/FlipClockView.kt`: the flip clock, with each card turned in true perspective.
 - `data/Sources.kt`: feeds and parsers. `modes/Layouts.kt`: one pure function per mode.
 - `update/Updater.kt`: finds, downloads and installs new releases.
 - To add a mode: an entry in `modes/Mode.kt`, a layout, and a branch in `Conductor.build`.
@@ -144,7 +147,7 @@ fork, point `LATEST` in `update/Updater.kt` to your own repository.
   [mab-bigboard-mono-lowcut](https://freesound.org/s/23025/) by mab,
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), filtered, denoised and split into hits.
   It is the Solari board of Philadelphia's 30th Street Station, recorded in 2006.
-- Typefaces: [Barlow](https://github.com/jpt/barlow), [B612](https://github.com/polarsys/b612) and
+- Typefaces: [Barlow](https://github.com/jpt/barlow), [Bebas Neue](https://github.com/dharmatype/Bebas-Neue), [B612](https://github.com/polarsys/b612) and
   [Arvo](https://fonts.google.com/specimen/Arvo), SIL Open Font License.
 - Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0); aircraft data by
   [adsb.lol](https://adsb.lol/) (ODbL); departures by [Transitous](https://transitous.org/).

@@ -80,7 +80,7 @@ import java.time.LocalDate
 private val Ivory = Color(0xFFF3EFE4)
 private val Muted = Color(0xFFA9A59B)
 private val Amber = Color(0xFFF5B52E)
-private val Ground = Color(0xFF111113)
+private val Ground = Color(0xFF14171C)
 private val Barlow = FontFamily(Font(R.font.barlow_semi_condensed))
 
 private val ROTATIONS = listOf(0, 30, 60, 120, 300)
@@ -181,6 +181,7 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
             item { Toggle("Sound in screensaver", s.screensaverSound) { v -> store.update { it.copy(screensaverSound = v) } } }
             item { Choice("Flap speed", FlapSpeed.entries, s.speed, { it.label }) { v -> store.update { it.copy(speed = v) } } }
             item { Choice("Clock colour", Block.entries, s.clockColor, { if (it == Block.WHITE) "PLAIN" else it.name }) { v -> store.update { it.copy(clockColor = v) } } }
+            item { Toggle("Flip clock seconds", s.clockSeconds) { v -> store.update { it.copy(clockSeconds = v) } } }
             item { Choice("Time format", listOf(true, false), s.hour24, { if (it) "24 HOUR" else "12 HOUR" }) { v -> store.update { it.copy(hour24 = v) } } }
             item { Choice("Units", listOf(true, false), s.metric, { if (it) "METRIC" else "IMPERIAL" }) { v -> store.update { it.copy(metric = v) } } }
 
@@ -269,7 +270,7 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                 Label(
                     "Weather Open-Meteo.com. Departures Transitous and its open data providers. Aircraft adsb.lol (ODbL). " +
                         "Crypto CoinGecko. Rates Frankfurter. Scores ESPN. ISS wheretheiss.at. History Wikipedia (CC BY-SA). " +
-                        "Flap sound cut from mab-bigboard by mab, freesound.org (CC BY 3.0). Typefaces Barlow, B612 and Arvo (OFL).",
+                        "Flap sound cut from mab-bigboard by mab, freesound.org (CC BY 3.0). Typefaces Barlow, Bebas Neue, B612 and Arvo (OFL).",
                     13.sp, Muted, Modifier.padding(horizontal = 12.dp), maxLines = 12,
                 )
             }
@@ -277,7 +278,7 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
         Label(
             status ?: (update as? Updater.State.Failed)?.reason ?: "OK shows a mode.  ◀ ▶ puts it in or out of rotation.", 14.sp,
             if (status != null) Amber else Muted,
-            Modifier.fillMaxWidth().background(Color(0xFF1B1B1D)).padding(horizontal = 32.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(Color(0xFF1C2027)).padding(horizontal = 32.dp, vertical = 12.dp),
             maxLines = 3,
         )
     }

@@ -30,8 +30,10 @@ data class Settings(
     /** Seconds per mode when rotating; 0 stays on one mode. */
     val rotateSeconds: Int = 60,
     val rotation: Set<Mode> = Mode.entries.toSet() - Mode.MESSAGE - Mode.COUNTDOWN,
-    val style: Style = Style.MIDNIGHT,
+    val style: Style = Style.SLATE,
     val clockColor: Block = Block.WHITE,
+    /** Adds a card with seconds to the flip clock. */
+    val clockSeconds: Boolean = false,
     val message: String = "HELLO WORLD",
     val countdownTitle: String = "NEW YEAR",
     /** Null counts down to the next New Year. */
@@ -73,6 +75,7 @@ class SettingsStore private constructor(context: Context) {
                 ?.mapNotNull { n -> Mode.entries.find { it.name == n } }?.toSet() ?: d.rotation,
             style = enum("style", d.style),
             clockColor = enum("clockColor", d.clockColor),
+            clockSeconds = prefs.getBoolean("clockSeconds", d.clockSeconds),
             message = prefs.getString("message", null) ?: d.message,
             countdownTitle = prefs.getString("countdownTitle", null) ?: d.countdownTitle,
             countdownDate = prefs.getString("countdownDate", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
@@ -97,6 +100,7 @@ class SettingsStore private constructor(context: Context) {
         putStringSet("rotation", s.rotation.map { it.name }.toSet())
         putString("style", s.style.name)
         putString("clockColor", s.clockColor.name)
+        putBoolean("clockSeconds", s.clockSeconds)
         putString("message", s.message)
         putString("countdownTitle", s.countdownTitle)
         putString("countdownDate", s.countdownDate?.toString())

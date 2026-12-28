@@ -45,6 +45,17 @@ class LayoutsTest {
         assertEquals("  MONDAY 28 DECEMBER", lines[7].replace(Regex("^ +"), "  "))
     }
 
+    @Test fun flipClockCards() {
+        fun at(h: Int) = Layouts.flipClock(now.withHour(h).withSecond(7), false, false)
+        assertEquals(listOf("12", "15"), at(0).cards)
+        assertEquals("AM", at(0).period)
+        assertEquals(listOf("12", "15"), at(12).cards)
+        assertEquals("PM", at(12).period)
+        val full = Layouts.flipClock(now.withHour(9).withSecond(7), true, true)
+        assertEquals(listOf("09", "15", "07"), full.cards)
+        assertEquals(null, full.period)
+    }
+
     @Test fun departuresShowDelayAndCancellation() {
         val t = now.toInstant()
         fun d(min: Long, delay: Long, cancelled: Boolean) =

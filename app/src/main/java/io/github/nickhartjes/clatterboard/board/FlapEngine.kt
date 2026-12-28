@@ -100,14 +100,10 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
         val t = now - start[cell] - flap * period[cell]
         if (t <= 0) return 0f
         if (t < FALL_NS) {
-            val x = t.toFloat() / FALL_NS * (FALL_CURVE.size - 1)
-            val i = x.toInt()
-            return FALL_CURVE[i] + (FALL_CURVE[(i + 1).coerceAtMost(FALL_CURVE.size - 1)] - FALL_CURVE[i]) * (x - i)
+            return fall(t.toFloat() / FALL_NS)
         }
         if (flap != steps[cell] - 1 || t >= FALL_NS + BOUNCE_NS) return PI.toFloat()
-        // Two decaying hops off the stop.
-        val b = (t - FALL_NS).toFloat() / BOUNCE_NS
-        return PI.toFloat() - 0.42f * exp(-3.2f * b) * kotlin.math.abs(sin(b * 2 * PI.toFloat())) * (1 - b)
+        return bounce((t - FALL_NS).toFloat() / BOUNCE_NS)
     }
 
     /** Reports every flap that hit its stop in the half-open interval ([since], [now]]. */
@@ -126,6 +122,17 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
     companion object {
         const val FALL_NS = 105_000_000L
         const val BOUNCE_NS = 120_000_000L
+
+        /** Angle of a falling flap after the fraction [x] (0 to 1) of its fall. */
+        fun fall(x: Float): Float {
+            val p = x * (FALL_CURVE.size - 1)
+            val i = p.toInt()
+            return FALL_CURVE[i] + (FALL_CURVE[(i + 1).coerceAtMost(FALL_CURVE.size - 1)] - FALL_CURVE[i]) * (p - i)
+        }
+
+        /** Angle after landing: two decaying hops off the stop, over the fraction [x] (0 to 1). */
+        fun bounce(x: Float): Float =
+            PI.toFloat() - 0.42f * exp(-3.2f * x) * kotlin.math.abs(sin(x * 2 * PI.toFloat())) * (1 - x)
 
         /**
          * A flap is a hinged plate toppling from just past upright: angle'' = k sin(angle). Solved

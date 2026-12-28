@@ -13,6 +13,7 @@ import io.github.nickhartjes.clatterboard.data.Place
 import io.github.nickhartjes.clatterboard.data.Quote
 import io.github.nickhartjes.clatterboard.data.Weather
 import io.github.nickhartjes.clatterboard.data.distanceKm
+import io.github.nickhartjes.clatterboard.ui.FlipTime
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -44,6 +45,12 @@ object Layouts {
     fun clock(now: ZonedDateTime, h24: Boolean, color: Block) = board {
         bigDigits(1, time(now.toLocalTime(), h24).padStart(5), color)
         center(7, DATE.format(now), Ink.AMBER)
+    }
+
+    fun flipClock(now: ZonedDateTime, h24: Boolean, seconds: Boolean): FlipTime {
+        val hour = if (h24) "%02d".format(now.hour) else ((now.hour + 11) % 12 + 1).toString()
+        val cards = listOf(hour, "%02d".format(now.minute)) + if (seconds) listOf("%02d".format(now.second)) else emptyList()
+        return FlipTime(cards, if (h24) null else if (now.hour < 12) "AM" else "PM")
     }
 
     fun world(now: Instant, home: Place?, h24: Boolean) = board {

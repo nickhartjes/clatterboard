@@ -44,15 +44,22 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
 
     /** Reports that a flap of [module] landed at [timeNs] (System.nanoTime base). */
     fun land(module: Int, timeNs: Long, last: Boolean) {
+        enqueue(if (last) module + modules else module, timeNs)
+    }
+
+    private fun enqueue(code: Int, timeNs: Long) {
         if (volume == Volume.OFF) return
         synchronized(lock) {
             if (!running || queued == QUEUE) return
             queueTime[queued] = timeNs
-            queueModule[queued] = if (last) module + modules else module
+            queueModule[queued] = code
             queued++
             lock.notifyAll()
         }
     }
+
+    /** One heavy card dropping, at [pan] from 0 (left) to 1 (right). */
+    fun strike(pan: Float, timeNs: Long) = enqueue(HEAVY + (pan * (cols - 1)).toInt(), timeNs)
 
     fun start() {
         synchronized(lock) {
@@ -141,14 +148,15 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
                         at = epochFrame
                     }
                     if (voices == VOICES) continue
-                    val last = module[i] >= modules
-                    val m = module[i] % modules
+                    val heavy = module[i] >= HEAVY
+                    val last = !heavy && module[i] >= modules
+                    val m = if (heavy) module[i] - HEAVY else module[i] % modules
                     val hit = Random.nextInt(hitCount)
                     val pan = 0.12f + 0.76f * (m % cols) / (cols - 1f)
-                    val gain = (0.55f + Random.nextFloat() * 0.45f) * if (last) 1.35f else 1f
+                    val gain = (0.55f + Random.nextFloat() * 0.45f) * if (heavy) 1.9f else if (last) 1.35f else 1f
                     vPos[voices] = (hit * HIT_LENGTH).toFloat()
                     vEnd[voices] = (hit + 1) * HIT_LENGTH - 1
-                    vRate[voices] = moduleRate[m] * (0.97f + Random.nextFloat() * 0.06f) * if (last) 0.88f else 1f
+                    vRate[voices] = moduleRate[m] * (0.97f + Random.nextFloat() * 0.06f) * if (heavy) 0.55f else if (last) 0.88f else 1f
                     vLeft[voices] = gain * sqrt(1 - pan)
                     vRight[voices] = gain * sqrt(pan)
                     vWait[voices] = (at - frame).toInt()
@@ -206,6 +214,7 @@ class FlapSound(context: Context, private val modules: Int, private val cols: In
         const val WAV_HEADER = 44
         const val HIT_LENGTH = 2880 // matches tools/cut_flaps.py
         const val BLOCK = 480
+        const val HEAVY = 1 shl 20 // marks a strike in the queue
         const val VOICES = 160
         const val QUEUE = 2048
         const val LOOKAHEAD = 960 // absorbs the jitter of display frames
