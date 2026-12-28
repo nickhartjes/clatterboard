@@ -89,7 +89,15 @@ private val Barlow = FontFamily(Font(R.font.barlow_semi_condensed))
 private val ROTATIONS = listOf(0, 30, 60, 120, 300)
 
 @Composable
-fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conductor, updater: Updater, phone: Phone) {
+fun Panel(
+    open: Boolean,
+    toast: String?,
+    store: SettingsStore,
+    conductor: Conductor,
+    updater: Updater,
+    phone: Phone,
+    onClose: () -> Unit,
+) {
     // Keeps the last text while the hint fades out.
     var hint by remember { mutableStateOf("") }
     if (toast != null) hint = toast
@@ -100,7 +108,7 @@ fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conduc
             Modifier.align(Alignment.CenterEnd),
             enter = slideInHorizontally { it } + fadeIn(),
             exit = slideOutHorizontally { it } + fadeOut(),
-        ) { PanelContent(store, conductor, updater, phone) }
+        ) { PanelContent(store, conductor, updater, phone, onClose) }
 
         AnimatedVisibility(
             toast != null && !open,
@@ -119,7 +127,13 @@ fun Panel(open: Boolean, toast: String?, store: SettingsStore, conductor: Conduc
 }
 
 @Composable
-private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Updater, phone: Phone) {
+private fun PanelContent(
+    store: SettingsStore,
+    conductor: Conductor,
+    updater: Updater,
+    phone: Phone,
+    onClose: () -> Unit,
+) {
     var connecting by remember { mutableStateOf(false) }
     if (connecting) {
         PhoneCard(phone, onClose = { connecting = false })
@@ -312,6 +326,12 @@ private fun PanelContent(store: SettingsStore, conductor: Conductor, updater: Up
                         status = if (date == null) "$t is not a date. Use the form 2027-07-14." else null
                         if (date != null) store.update { it.copy(countdownDate = date) }
                     }
+                }
+            }
+            item {
+                Item("Preview the fireworks", subtitle = "What happens when the countdown ends") {
+                    conductor.rehearse()
+                    onClose()
                 }
             }
 

@@ -61,6 +61,18 @@ class Board(val cols: Int = COLS, val rows: Int = ROWS) {
         }
     }
 
+    /** Draws [n] (0-99) over the full height. */
+    fun hugeNumber(n: Int, block: Block) {
+        val glyphs = n.toString().map { HUGE.getValue(it) }
+        var col = (cols - glyphs.sumOf { it[0].length + 2 } + 2) / 2
+        for (glyph in glyphs) {
+            glyph.forEachIndexed { r, line ->
+                line.forEachIndexed { c, on -> if (on == '#') block(col + c, r, block) }
+            }
+            col += glyph[0].length + 2
+        }
+    }
+
     /** Readable form for tests. Colour flaps become '#'. */
     fun row(row: Int): String = (0 until cols).joinToString("") {
         val f = faces[row * cols + it]
@@ -101,6 +113,23 @@ class Board(val cols: Int = COLS, val rows: Int = ROWS) {
             '7' to listOf("####", "   #", "  # ", " #  ", " #  "),
             '8' to listOf("####", "#  #", "####", "#  #", "####"),
             '9' to listOf("####", "#  #", "####", "   #", "####"),
+        )
+
+        private const val BAR = "########"
+        private const val BOTH = "##    ##"
+        private const val LEFT = "##      "
+        private const val RIGHT = "      ##"
+        private val HUGE = mapOf(
+            '0' to listOf(BAR, BOTH, BOTH, BOTH, BOTH, BOTH, BOTH, BAR),
+            '1' to listOf("  ##", "####", "  ##", "  ##", "  ##", "  ##", "  ##", "  ##"),
+            '2' to listOf(BAR, RIGHT, RIGHT, BAR, LEFT, LEFT, LEFT, BAR),
+            '3' to listOf(BAR, RIGHT, RIGHT, BAR, RIGHT, RIGHT, RIGHT, BAR),
+            '4' to listOf(BOTH, BOTH, BOTH, BAR, RIGHT, RIGHT, RIGHT, RIGHT),
+            '5' to listOf(BAR, LEFT, LEFT, BAR, RIGHT, RIGHT, RIGHT, BAR),
+            '6' to listOf(BAR, LEFT, LEFT, BAR, BOTH, BOTH, BOTH, BAR),
+            '7' to listOf(BAR, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT),
+            '8' to listOf(BAR, BOTH, BOTH, BAR, BOTH, BOTH, BOTH, BAR),
+            '9' to listOf(BAR, BOTH, BOTH, BAR, RIGHT, RIGHT, RIGHT, BAR),
         )
     }
 }

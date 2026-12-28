@@ -118,9 +118,11 @@ class LayoutsTest {
     @Test
     fun countdownWithoutADateReachesNewYear() {
         fun at(time: String) = Layouts.countdown("NEW YEAR", null, ZonedDateTime.parse(time)).lines().joinToString(" ")
-        assertTrue("HOURS : MINUTES" in at("2026-12-31T23:59:30+01:00[Europe/Amsterdam]"))
-        assertTrue("THE DAY IS HERE" in at("2027-01-01T00:00:00+01:00[Europe/Amsterdam]"))
-        assertTrue("THE DAY IS HERE" in at("2027-01-01T23:59:00+01:00[Europe/Amsterdam]"))
+        assertTrue("HOURS : MINUTES" in at("2026-12-31T23:49:59+01:00[Europe/Amsterdam]"))
+        assertTrue("MINUTES : SECONDS" in at("2026-12-31T23:50:00+01:00[Europe/Amsterdam]"))
+        assertTrue("MINUTES : SECONDS" in at("2026-12-31T23:59:59.900+01:00[Europe/Amsterdam]"))
+        assertTrue("HAPPY NEW YEAR" in at("2027-01-01T00:00:00+01:00[Europe/Amsterdam]"))
+        assertTrue("HAPPY NEW YEAR" in at("2027-01-01T23:59:00+01:00[Europe/Amsterdam]"))
         assertTrue("DAYS" in at("2027-01-02T00:00:00+01:00[Europe/Amsterdam]"))
     }
 

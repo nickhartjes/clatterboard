@@ -1,6 +1,7 @@
 package io.github.nickhartjes.clatterboard.board
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
@@ -51,19 +52,51 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
     }
 
     /**
-     * Turns every module at least half a drum, also where nothing changes, in a wave from left to right.
-     * Modules with further to go turn faster, so that the wave also ends from left to right.
+     * Turns every module at least half a drum, also where nothing changes, in a wave from left to right or
+     * [outwards] from the centre. Modules with further to go turn faster, so that the wave also ends that way.
      */
-    fun sweep(board: Board, now: Long) {
+    fun sweep(board: Board, now: Long, outwards: Boolean = false) {
         require(board.cols == cols && board.rows == rows)
         for (cell in 0 until size) {
             val step = released(cell, now)
             val face = faceAt(cell, step)
             var flaps = Drum.distance(face, board.faces[cell])
             if (flaps < Drum.SIZE / 2) flaps += Drum.SIZE
-            val delay = (cell % cols) * SWEEP_COLUMN_NS + random.nextLong(70_000_000L)
+            val place = if (outwards) abs(cell % cols - cols / 2) else cell % cols
+            val delay = place * SWEEP_COLUMN_NS + random.nextLong(70_000_000L)
             begin(cell, face, inkAt(cell, step), flaps, board.inks[cell], now + delay)
             period[cell] = (SWEEP_NS + random.nextLong(160_000_000L)) / flaps
+        }
+    }
+
+    /**
+     * Turns to [board] so that everything lands together after [SNAP_NS], however far it has to go: for
+     * counting down, which on this drum takes nearly a full turn every time.
+     */
+    fun snap(board: Board, now: Long) {
+        val changes = (0 until size).filter { faceAt(it, steps[it]) != board.faces[it] }
+        // More than this is another picture. That turns at its own pace, and spares slow TVs.
+        if (changes.size > size / 2) return show(board, now)
+        for (cell in changes) {
+            val step = released(cell, now)
+            val flaps = Drum.distance(faceAt(cell, step), board.faces[cell])
+            if (flaps == 0) continue
+            val each = (SNAP_TURN_NS / flaps).coerceAtMost(SNAP_SLOWEST_NS)
+            val at = now + SNAP_TURN_NS - (flaps - 1) * each
+            begin(cell, faceAt(cell, step), inkAt(cell, step), flaps, board.inks[cell], at)
+            period[cell] = each
+        }
+    }
+
+    /** Turns each module to [board] after its own delay, one flap per [periodNs]; not those with a negative delay. */
+    fun launch(board: Board, now: Long, delays: LongArray, periodNs: Long) {
+        for (cell in 0 until size) {
+            if (delays[cell] < 0) continue
+            val step = released(cell, now)
+            val flaps = Drum.distance(faceAt(cell, step), board.faces[cell])
+            if (flaps == 0) continue
+            begin(cell, faceAt(cell, step), inkAt(cell, step), flaps, board.inks[cell], now + delays[cell])
+            period[cell] = periodNs.coerceAtMost(LAUNCH_NS / flaps)
         }
     }
 
@@ -155,11 +188,14 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
         return bounce((t - FALL_NS).toFloat() / BOUNCE_NS)
     }
 
-    /** Reports every flap that hit its stop in the half-open interval ([since], [now]]. */
+    /**
+     * Reports every flap that hit its stop in the half-open interval ([since], [now]]. Of a module that is
+     * spinning too fast to tell them apart, only some.
+     */
     inline fun forEachLanding(since: Long, now: Long, action: (cell: Int, time: Long, last: Boolean) -> Unit) {
         for (cell in 0 until size) {
             for (flap in landed(cell, since) until landed(cell, now)) {
-                action(cell, landingTime(cell, flap), isLast(cell, flap))
+                if (isHeard(cell, flap)) action(cell, landingTime(cell, flap), isLast(cell, flap))
             }
         }
     }
@@ -169,11 +205,20 @@ class FlapEngine(val cols: Int, val rows: Int, private val random: Random = Rand
 
     fun landingTime(cell: Int, flap: Int): Long = releaseTime(cell, flap) + FALL_NS
 
+    fun isHeard(cell: Int, flap: Int): Boolean = period[cell] > BLUR_NS || flap % 8 == 0 || isLast(cell, flap)
+
     fun isLast(cell: Int, flap: Int): Boolean = flap == steps[cell] - 1
 
     companion object {
         const val FALL_NS = 105_000_000L
         const val BOUNCE_NS = 120_000_000L
+        private const val SNAP_TURN_NS = 420_000_000L
+        private const val SNAP_SLOWEST_NS = 52_000_000L
+
+        /** From the start of [snap] until everything has landed. */
+        const val SNAP_NS = SNAP_TURN_NS + FALL_NS
+        private const val BLUR_NS = 20_000_000L
+        private const val LAUNCH_NS = 2_600_000_000L
         private const val HOLD_NS = 1_700_000_000L
         private const val SWEEP_COLUMN_NS = 60_000_000L
         private const val SWEEP_NS = 2_500_000_000L

@@ -124,6 +124,26 @@ class FlapEngineTest {
         assertEquals(Drum.faceOf('C'), wide.faceAt(0, wide.released(0, (rest + 3_000) * ms)))
     }
 
+    @Test fun aSnapLandsTogetherHoweverFar() {
+        engine.show(board("AB9"), 0)
+        val t = 10_000 * ms
+        engine.snap(board("B9A"), t)
+        val end = t + FlapEngine.SNAP_NS
+        fun shows(at: Long) = (0..2).map { Drum.CHARS[engine.faceAt(it, engine.landed(it, at))] }.joinToString("")
+        assertEquals("B9A", shows(end))
+        for (i in 0..2) assertFalse("B9A"[i] == shows(end - ms)[i])
+    }
+
+    @Test fun aLaunchLeavesTheOthersAlone() {
+        engine.show(board("AA"), 0)
+        val t = 10_000 * ms
+        val delays = LongArray(engine.size) { -1 }.also { it[1] = 500 * ms }
+        engine.launch(board("CC"), t, delays, 50 * ms)
+        assertEquals(Drum.faceOf('A'), engine.faceAt(1, engine.landed(1, t + 400 * ms)))
+        assertEquals(Drum.faceOf('C'), engine.faceAt(1, engine.landed(1, t + 2_000 * ms)))
+        assertEquals(Drum.faceOf('A'), engine.faceAt(0, engine.landed(0, t + 2_000 * ms)))
+    }
+
     @Test fun figuresNeverStick() {
         engine.show(board("19:45"), 0)
         assertFalse(engine.stickOne(0))

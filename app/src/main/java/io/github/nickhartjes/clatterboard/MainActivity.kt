@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         val overlay = ComposeView(this).apply {
             setContent {
                 BackHandler(enabled = panelOpen) { panelOpen = false }
-                Panel(panelOpen, toast, store, conductor, updater, phone)
+                Panel(panelOpen, toast, store, conductor, updater, phone, onClose = { panelOpen = false })
             }
         }
         setContentView(

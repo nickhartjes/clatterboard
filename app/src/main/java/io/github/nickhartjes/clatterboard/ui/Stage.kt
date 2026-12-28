@@ -21,7 +21,16 @@ sealed interface Picture {
     data class Clock(val time: FlipTime) : Picture
 
     /** Turns the whole board over on the way to [board]. */
-    data class Sweep(val board: Board) : Picture
+    data class Sweep(val board: Board, val outwards: Boolean = false) : Picture
+
+    /** Turns to [board] within half a second, all landing together, with a heavy stroke if there is a [pan]. */
+    data class Snap(val board: Board, val pan: Float? = null) : Picture
+
+    /** Sends each module to [board] after its own delay (none if negative), with a bang if there is a [pan]. */
+    class Launch(val board: Board, val delaysMs: LongArray, val periodMs: Long, val pan: Float?) : Picture
+
+    /** Something to stay up for: at full brightness, also at night. */
+    data class Festive(val picture: Picture) : Picture
 
     /** One stroke of the hour, from [pan] 0 (left) to 1 (right); without a [board] the flip clock stays up. */
     data class Stroke(val board: Board?, val pan: Float) : Picture
@@ -41,6 +50,8 @@ class Stage(context: Context) : FrameLayout(context) {
         visibility = GONE
     }
     private var showsClock = false
+    private var night = false
+    private var festive = false
     private var dimmed = false
     private var step = 0
 
@@ -51,6 +62,12 @@ class Stage(context: Context) : FrameLayout(context) {
     }
 
     fun show(picture: Picture) {
+        festive = picture is Picture.Festive
+        dim()
+        display(if (picture is Picture.Festive) picture.picture else picture)
+    }
+
+    private fun display(picture: Picture) {
         val wantsClock = if (picture is Picture.Stroke) showsClock else picture is Picture.Clock
         if (wantsClock != showsClock) {
             showsClock = wantsClock
@@ -63,8 +80,22 @@ class Stage(context: Context) : FrameLayout(context) {
         }
         when (picture) {
             is Picture.Text -> board.show(picture.board)
+
             is Picture.Clock -> clock.show(picture.time)
-            is Picture.Sweep -> board.sweep(picture.board)
+
+            is Picture.Sweep -> board.sweep(picture.board, picture.outwards)
+
+            is Picture.Snap -> board.snap(picture.board).let { landing ->
+                picture.pan?.let { sound.toll(it, landing) }
+            }
+
+            is Picture.Launch -> {
+                board.launch(picture.board, picture.delaysMs, picture.periodMs)
+                picture.pan?.let { sound.toll(it, System.nanoTime()) }
+            }
+
+            is Picture.Festive -> display(picture.picture)
+
             is Picture.Stroke -> sound.toll(picture.pan, picture.board?.let(board::strike) ?: System.nanoTime())
         }
     }
@@ -79,9 +110,10 @@ class Stage(context: Context) : FrameLayout(context) {
 
     /** Works against OLED burn-in while the board is up: moves it a little every minute and dims it at night. */
     suspend fun protect(settings: Flow<Settings>) =
-        settings.map { it.night }.distinctUntilChanged().collectLatest { night ->
+        settings.map { it.night }.distinctUntilChanged().collectLatest { hours ->
             while (true) {
-                dim(night.covers(LocalTime.now()))
+                night = hours.covers(LocalTime.now())
+                dim()
                 // On the minute, when the clocks change anyway and hide the step.
                 delay(60_000 - System.currentTimeMillis() % 60_000)
                 step++
@@ -90,7 +122,8 @@ class Stage(context: Context) : FrameLayout(context) {
             }
         }
 
-    private fun dim(on: Boolean) {
+    private fun dim() {
+        val on = night && !festive
         if (on == dimmed) return
         dimmed = on
         dark.visibility = VISIBLE

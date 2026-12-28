@@ -23,6 +23,7 @@ On the TV: enter code [**5659800**](https://aftv.news/5659800) in [Downloader](#
 - **Mechanical motion**: every flap passes every character, falls under gravity and bounces
 - **Recorded sound**: one real flap hit for each flap that lands, not a loop
 - **Home Departures**: dinner, football and bedtime as a station board, planned [from your phone](#from-your-phone)
+- **Counts down to New Year**, or any day, and ends in [fireworks](#countdown-and-fireworks) made of flaps
 - **Strikes the hour**: the whole board roars to the new time, then one heavy flap for every hour
 - **Screensaver**: the same board when the TV is idle
 - **Updates itself**, and needs no accounts or API keys
@@ -121,6 +122,19 @@ setting. Under **OK > Board > On the hour** you can choose only the roar, or not
 Once in an hour or more a letter stops one flap short, hesitates and corrects itself. That is not a fault, but
 **OK > Board > Sticky flap** cures it.
 
+## Countdown and fireworks
+
+<img src="docs/fireworks.png" width="410" align="right" alt="A burst of colour flaps spreading over the board">
+
+**Countdown** counts to New Year, or to your own day under **OK > Countdown date**. The last 10 minutes show
+seconds. For the last minute the board turns into a sky full of stars, the last 10 seconds fill it one by one, and
+then every flap goes off. It works at night too: the dimming waits until it is over.
+
+It happens when the board is on Countdown, or is rotating through modes that include it. **OK > Preview the
+fireworks** shows it right away. Left or right on the remote ends it.
+
+<br clear="right">
+
 ## Modes
 
 | Mode | Shows | Source | Refresh |
@@ -138,7 +152,7 @@ Once in an hour or more a letter stops one flap short, hesitates and corrects it
 | World clock | Home and 6 cities | TV clock | 1 min |
 | Space station | ISS position and speed | wheretheiss.at | 10 s |
 | On this day | Events from past years | Wikipedia | daily |
-| Countdown | Days, then hours and minutes | your date | 1 min |
+| Countdown | Days, then hours and minutes, then seconds; ends in [fireworks](#countdown-and-fireworks) | your date | 1 min or 1 s |
 | Message | Your own text | | |
 | Flap art | Moving colour patterns | | 7 s |
 

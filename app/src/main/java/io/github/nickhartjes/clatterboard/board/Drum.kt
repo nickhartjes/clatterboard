@@ -31,6 +31,7 @@ object Drum {
     val FIRST_BLOCK = CHARS.length
     val SIZE = CHARS.length + Block.entries.size
     const val BLANK = 0
+    val UP_FACE = CHARS.indexOf(UP)
 
     private val marks = Regex("\\p{M}+")
     private val replacements = mapOf(

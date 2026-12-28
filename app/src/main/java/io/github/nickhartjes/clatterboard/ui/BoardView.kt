@@ -94,12 +94,12 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
     }
 
     /** The whole board turns over, whatever was on it. */
-    fun sweep(board: Board) {
+    fun sweep(board: Board, outwards: Boolean = false) {
         if (atlas == null) {
             pending = board
             return
         }
-        engine.sweep(board, System.nanoTime())
+        engine.sweep(board, System.nanoTime(), outwards)
         postInvalidateOnAnimation()
     }
 
@@ -109,6 +109,25 @@ class BoardView(context: Context, private val sound: FlapSound) : View(context) 
         engine.show(board, now, prompt = true)
         postInvalidateOnAnimation()
         return now + FlapEngine.FALL_NS
+    }
+
+    /** Turns to [board] fast, all landing together; returns when. */
+    fun snap(board: Board): Long {
+        val now = System.nanoTime()
+        engine.snap(board, now)
+        postInvalidateOnAnimation()
+        return now + FlapEngine.SNAP_NS
+    }
+
+    /** Turns the modules to [board], each after its own delay. */
+    fun launch(board: Board, delaysMs: LongArray, periodMs: Long) {
+        engine.launch(
+            board,
+            System.nanoTime(),
+            LongArray(delaysMs.size) { delaysMs[it] * 1_000_000 },
+            periodMs * 1_000_000,
+        )
+        postInvalidateOnAnimation()
     }
 
     fun drift(step: Int) {

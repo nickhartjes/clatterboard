@@ -34,6 +34,7 @@ object Layouts {
     private val DAY = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
     private val DATE = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
     private const val LAST = Board.COLS - 1
+    private const val SECONDS_MS = 10 * 60_000L
     private const val TITLE = 6
     private val BODY = 1 until Board.ROWS
 
@@ -298,24 +299,38 @@ object Layouts {
         }
     }
 
-    fun countdown(title: String, target: LocalDate?, now: ZonedDateTime) = board {
-        // Without a date it counts to New Year, and stays on it all of 1 January.
-        val date = target ?: LocalDate.of(if (now.dayOfYear == 1) now.year else now.year + 1, 1, 1)
-        val left = Duration.between(now, date.atStartOfDay(now.zone))
-        center(0, title, Ink.AMBER)
-        when {
-            left.isNegative || left.isZero -> paragraph(BODY, "THE DAY IS HERE", Ink.GREEN)
+    /** The day counted down to. Without a date that is New Year, all of 1 January. */
+    fun countdownDay(target: LocalDate?, now: ZonedDateTime): LocalDate =
+        target ?: LocalDate.of(if (now.dayOfYear == 1) now.year else now.year + 1, 1, 1)
 
-            left.toDays() > 0 -> {
-                bigDigits(1 + 1, left.toDays().toString().takeLast(5), Block.WHITE)
-                center(7, "DAYS ${left.toHours() % 24} HOURS")
-            }
+    /** Whether the countdown shows seconds: often enough to be exciting, not all day long. */
+    fun countsSeconds(target: LocalDate?, now: ZonedDateTime): Boolean =
+        Duration.between(now, countdownDay(target, now).atStartOfDay(now.zone)).toMillis() in 1..SECONDS_MS
 
-            else -> {
-                // Round up, so the board reaches 00:00 exactly at midnight.
-                val minutes = (left.seconds + 59) / 60
-                bigDigits(2, "%02d:%02d".format(minutes / 60, minutes % 60), Block.YELLOW)
-                center(7, "HOURS : MINUTES")
+    fun countdown(title: String, target: LocalDate?, now: ZonedDateTime): Board {
+        val day = countdownDay(target, now)
+        val left = Duration.between(now, day.atStartOfDay(now.zone))
+        if (left.isNegative || left.isZero) return Finale.arrived(title, day)
+        return board {
+            center(0, title, Ink.AMBER)
+            when {
+                left.toDays() > 0 -> {
+                    bigDigits(1 + 1, left.toDays().toString().takeLast(5), Block.WHITE)
+                    center(7, "DAYS ${left.toHours() % 24} HOURS")
+                }
+
+                countsSeconds(target, now) -> {
+                    val seconds = (left.toMillis() + 999) / 1000
+                    bigDigits(2, "%02d:%02d".format(seconds / 60, seconds % 60), Block.YELLOW)
+                    center(7, "MINUTES : SECONDS")
+                }
+
+                else -> {
+                    // Round up, so the board reaches 00:00 exactly at midnight.
+                    val minutes = (left.seconds + 59) / 60
+                    bigDigits(2, "%02d:%02d".format(minutes / 60, minutes % 60), Block.YELLOW)
+                    center(7, "HOURS : MINUTES")
+                }
             }
         }
     }

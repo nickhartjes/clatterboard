@@ -50,10 +50,15 @@ class Conductor(
     /** The hour being struck. */
     private val hour = MutableStateFlow<ZonedDateTime?>(null)
 
+    /** The end of a countdown, being celebrated. */
+    private val finale = MutableStateFlow<Celebration?>(null)
+
     suspend fun run() = coroutineScope {
         launch { watchTheHour() }
-        combine(store.flow, nudge, hour, note) { s, n, hour, note ->
+        launch { watchTheCountdown() }
+        combine(store.flow, nudge, hour, note, finale) { s, n, hour, note, finale ->
             // These run to their end, whatever is changed in the settings meanwhile.
+            if (finale != null) return@combine Turn(n, finale = finale)
             if (hour != null) return@combine Turn(n, hour = hour)
             if (note != null) return@combine Turn(n, note = note)
             // Sound, speed, style and updates do not change what is shown, so they must not restart the mode.
@@ -73,6 +78,11 @@ class Conductor(
             )
         }.distinctUntilChanged().collectLatest {
             when {
+                it.finale != null -> {
+                    celebrate(it.finale)
+                    finale.value = null
+                }
+
                 it.hour != null -> {
                     strike(it.hour)
                     hour.value = null
@@ -95,7 +105,47 @@ class Conductor(
         val settings: Settings? = null,
         val hour: ZonedDateTime? = null,
         val note: Note? = null,
+        val finale: Celebration? = null,
     )
+
+    /** [zero] is the moment itself, in milliseconds on the system clock. */
+    private data class Celebration(val zero: Long, val title: String, val day: LocalDate)
+
+    private suspend fun watchTheCountdown() {
+        var done: LocalDate? = null
+        while (true) {
+            val s = store.value
+            val now = ZonedDateTime.now()
+            val day = Layouts.countdownDay(s.countdownDate, now)
+            val zero = day.atStartOfDay(now.zone).toInstant().toEpochMilli()
+            val left = zero - System.currentTimeMillis()
+            val wanted = s.mode == Mode.COUNTDOWN || (s.rotating && Mode.COUNTDOWN in s.rotation)
+            // Only once: whoever ends it with the remote does not want it back.
+            if (left in 1..Finale.LEAD_MS && wanted && day != done && finale.value == null) {
+                done = day
+                finale.value = Celebration(zero, s.countdownTitle, day)
+            }
+            // In short waits, so that it follows when the clock or the date is set.
+            delay(if (left > Finale.LEAD_MS) (left - Finale.LEAD_MS).coerceAtMost(10_000) else 1_000)
+        }
+    }
+
+    /** Shows the end of the countdown now, from a few seconds before it. */
+    fun rehearse() {
+        val s = store.value
+        val day = Layouts.countdownDay(s.countdownDate, ZonedDateTime.now())
+        finale.value = Celebration(System.currentTimeMillis() + REHEARSAL_MS, s.countdownTitle, day)
+    }
+
+    private suspend fun celebrate(c: Celebration) {
+        val from = System.currentTimeMillis() - c.zero - 1_000
+        for (cue in Finale.script(c.title, c.day)) {
+            if (cue.at < from) continue // it began late
+            delay(c.zero + cue.at - System.currentTimeMillis())
+            show(Picture.Festive(cue.picture))
+        }
+        delay(5_000)
+    }
 
     private suspend fun watchTheHour() {
         while (true) {
@@ -109,7 +159,11 @@ class Conductor(
             val now = ZonedDateTime.now()
             val s = store.value
             val late = Duration.between(next, now).toMillis()
-            if (late !in 0..5_000 || s.chime == Chime.OFF || s.night.covers(now.toLocalTime())) continue
+            if (late !in 0..5_000 || finale.value != null || s.chime == Chime.OFF ||
+                s.night.covers(now.toLocalTime())
+            ) {
+                continue
+            }
             // The flip clock keeps running and turns by itself; it only gets the strokes.
             if (s.mode != Mode.FLIP_CLOCK || note.value != null) {
                 hour.value = now
@@ -138,8 +192,9 @@ class Conductor(
         }
     }
 
-    /** Whoever has the remote decides: this ends a message or the striking of the hour. */
+    /** Whoever has the remote decides: this ends a message, the striking of the hour or the fireworks. */
     private fun interrupt() {
+        finale.value = null
         hour.value = null
         note.value = null
         nudge.value++
@@ -159,6 +214,7 @@ class Conductor(
     fun step(direction: Int) = select(neighbour(store.value.mode, direction, Mode.entries.toSet()))
 
     fun turnPage(direction: Int) {
+        finale.value = null
         // play() already points at the page after the visible one.
         page[store.value.mode.ordinal] += if (direction > 0) 0 else -2
         nudge.value++
@@ -169,9 +225,13 @@ class Conductor(
         while (true) {
             val m = s.mode
             var retry = 0L // set when there is nothing to show
+            val seconds = m == Mode.COUNTDOWN &&
+                Layouts.countsSeconds(s.countdownDate, ZonedDateTime.now().plus(Finale.SNAP_MS, ChronoUnit.MILLIS))
             val pages = try {
                 if (m == Mode.FLIP_CLOCK) {
                     listOf(Picture.Clock(Layouts.flipClock(ZonedDateTime.now(), s.hour24, s.clockSeconds)))
+                } else if (seconds) {
+                    build(s).map { Picture.Snap(it) }
                 } else {
                     build(s).map(Picture::Text)
                 }
@@ -192,6 +252,7 @@ class Conductor(
             val now = System.currentTimeMillis()
             // Clock-like modes change exactly on the minute or second.
             var wait = when {
+                seconds -> 1000 - (now + Finale.SNAP_MS) % 1000
                 m == Mode.FLIP_CLOCK && s.clockSeconds -> 1000 - now % 1000
                 m.tickMs == 60_000L -> 60_000 - now % 60_000
                 else -> m.tickMs
@@ -266,7 +327,11 @@ class Conductor(
 
             Mode.HISTORY -> LocalDate.now().let { Layouts.history(it, sources.history.get(it)) }
 
-            Mode.COUNTDOWN -> listOf(Layouts.countdown(s.countdownTitle, s.countdownDate, now))
+            Mode.COUNTDOWN -> now.plus(Finale.SNAP_MS, ChronoUnit.MILLIS).let { soon ->
+                // Seconds are shown early, to be right when the flaps have landed.
+                val at = if (Layouts.countsSeconds(s.countdownDate, soon)) soon else now
+                listOf(Layouts.countdown(s.countdownTitle, s.countdownDate, at))
+            }
 
             Mode.MESSAGE -> listOf(Layouts.message(s.message))
 
@@ -311,6 +376,7 @@ class Conductor(
 
     companion object {
         private const val HOUR_MS = 60 * 60_000L
+        private const val REHEARSAL_MS = 14_000L
         private const val RETRY_MS = 10_000L
         private const val NO_STATION_RETRY_MS = 10 * 60_000L
 
